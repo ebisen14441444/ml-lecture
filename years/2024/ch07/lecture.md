@@ -38,7 +38,7 @@ math: mathjax
 
 <br>
 
-⇨ https://abap34.github.io/ml-lecture/supplement/competetion-result.html
+⇨ ../supplement/competetion-result.html
 
 <br>
 
@@ -94,7 +94,7 @@ Q. 今回のコンペでどんな取り組み方をしましたか？
 
 <!-- _header: EDA: 今回のコンペを例に -->
 
-## ものすごく簡単な例: ([abap34.com/ml-lecture/supplement/EDA.html](https://abap34.github.io/ml-lecture/supplement/EDA.html))
+## ものすごく簡単な例: ([abap34.com/ml-lecture/supplement/EDA.html](../supplement/EDA.html))
 
 
 ![bg right h:600](img/image.png)

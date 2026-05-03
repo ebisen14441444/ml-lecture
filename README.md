@@ -1,45 +1,52 @@
-## ml-lecture
-[![Build slide and pages and deploy](https://github.com/abap34/ml-lecture/actions/workflows/build.yml/badge.svg)](https://github.com/abap34/ml-lecture/actions/workflows/build.yml)
+# ml-lecture
 
-このレポジトリは、 [東京工業大学デジタル創作同好会 traP Kaggle班](https://trap.jp/kaggle/) が2024年に実施した 
-「機械学習講習会」 のレポジトリです。
+機械学習講習会の資料を年度別に公開するためのリポジトリです。
 
-機械学習に初めて触れる学部一年生のメンバーが
+## 公開ページ
 
-1. 基本的な機械学習のアイデアを理解して、
-2. 最終的にニューラルネットワークを実際の問題解決に使えるようになること
+GitHub Pages でルートの `index.html` を公開します。
 
-を目指しています。
+## 構成
 
-資料は GitHub Pages で公開しています。
+```text
+.
+├── index.html
+├── assets/
+│   └── site.css
+└── years/
+    ├── 2024/
+    │   ├── index.html
+    │   ├── slides.pdf
+    │   ├── slides.md
+    │   ├── ch01/
+    │   ├── ...
+    │   └── supplement/
+    └── 2025/
+        └── index.html
+```
 
-https://abap34.github.io/ml-lecture/
+## 年度別資料の追加
 
-このページから各回の資料、補足資料などを閲覧できます。
+新しい年度の資料は `years/<年度>/` に追加します。
 
-## Note
+例:
 
-### 演習問題とコンペについて
+```text
+years/2025/slides.pdf
+years/2025/ch01/lecture.pdf
+years/2025/ch02/lecture.pdf
+```
 
-この資料のリンクには、サークルメンバー以外がアクセスできないものが含まれています。
-(oj.abap34.com, dacq.abap34.com など)
+年度ページのリンクを更新すると、トップページから辿れるようになります。
 
-それぞれ、
+## 公開時の注意
 
-- https://github.com/abap34/ml-lecture-judge
-- https://github.com/abap34/DacQ-v2
+- ルートのトップページは外部スクリプト、入力フォーム、トラッキングを使わない静的HTMLです。
+- 資料を追加する前に、APIキー、アクセストークン、個人情報、非公開URLが含まれていないか確認してください。
+- 元資料の著作権表示とライセンス表記は残してください。
 
-を稼働させています。どちらもかなり未成熟ですが、基本的なオンラインジャッジの機能とデータ分析コンペプラットフォームの機能を提供しています。
-これらをホストすることで同等の環境を整備することができます。
+## 2024年度資料について
 
-### 誤りのご指摘
+2024年度資料は、東京工業大学デジタル創作同好会 traP Kaggle班が2024年に実施した「機械学習講習会」の資料をアーカイブしたものです。
 
-誤りのご指摘などはこのレポジトリの Issue または https://twitter.com/abap34 までご連絡ください。
-
-## Contents
-
-https://abap34.github.io/ml-lecture/slides.pdf#page=3 から目次にアクセスすることができます。
-
-![](assets/contents.png)
-
-スライド資料は [marp](https://marp.app/)、そのほかの資料は [almo](https://github.com/abap34/almo) によって作成されています。
+元資料は Marp と almo によって作成されています。

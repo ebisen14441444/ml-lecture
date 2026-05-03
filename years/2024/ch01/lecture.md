@@ -104,7 +104,7 @@ math: mathjax
 
 
 **慣れていない人へ**
-→ https://abap34.github.io/ml-lecture/supplement/colab.html をみて Google Colaboratory の使い方を覚えておいてください
+→ ../supplement/colab.html をみて Google Colaboratory の使い方を覚えておいてください
 
 <br>
 

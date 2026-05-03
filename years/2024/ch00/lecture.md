@@ -40,7 +40,7 @@ math: mathjax
   
 を目指しています
 
-(講習会自体については https://abap34.github.io/ml-lecture/supplement/preface.html をみてください)
+(講習会自体については ../supplement/preface.html をみてください)
 
 
 ---

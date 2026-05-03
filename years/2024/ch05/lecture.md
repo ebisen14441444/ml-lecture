@@ -728,7 +728,7 @@ $x = 0, \  y = 0$
 
 <br>
 
-アニメーション:  https://abap34.github.io/ml-lecture/ch05/img/gradient_descent.gif
+アニメーション:  img/gradient_descent.gif
 
 
 ---
@@ -767,7 +767,7 @@ $$
 
 ![bg right h:650](img/momentum.png)
 
-アニメーション:  https://abap34.github.io/ml-lecture/ch05/img/momentum.gif
+アニメーション:  img/momentum.gif
 
 <div class="cite">
 

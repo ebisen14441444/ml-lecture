@@ -40,7 +40,7 @@ math: mathjax
   
 を目指しています
 
-(講習会自体については https://abap34.github.io/ml-lecture/supplement/preface.html をみてください)
+(講習会自体については supplement/preface.html をみてください)
 
 
 ---
@@ -339,7 +339,7 @@ ul li::before {
 
 
 **慣れていない人へ**
-→ https://abap34.github.io/ml-lecture/supplement/colab.html をみて Google Colaboratory の使い方を覚えておいてください
+→ supplement/colab.html をみて Google Colaboratory の使い方を覚えておいてください
 
 <br>
 
@@ -5182,7 +5182,7 @@ $x = 0, \  y = 0$
 
 <br>
 
-アニメーション:  https://abap34.github.io/ml-lecture/ch05/img/ch05_gradient_descent.gif
+アニメーション:  img/ch05_gradient_descent.gif
 
 
 ---
@@ -5221,7 +5221,7 @@ $$
 
 ![bg right h:650](img/ch05_momentum.png)
 
-アニメーション:  https://abap34.github.io/ml-lecture/ch05/img/ch05_momentum.gif
+アニメーション:  img/ch05_momentum.gif
 
 <div class="cite">
 
@@ -5849,7 +5849,7 @@ $$
 
 先に、コンペのルールなどの話をします　
 
-https://abap34.github.io/ml-lecture/supplement/competetion.pdf
+supplement/competetion.pdf
 
 (※ あとからこの資料を読んでいる人は飛ばしても大丈夫です)
 
@@ -7786,7 +7786,7 @@ write_pred(pred)
 
 <br>
 
-⇨ https://abap34.github.io/ml-lecture/supplement/competetion-result.html
+⇨ supplement/competetion-result.html
 
 <br>
 
@@ -7842,7 +7842,7 @@ Q. 今回のコンペでどんな取り組み方をしましたか？
 
 <!-- _header: EDA: 今回のコンペを例に -->
 
-## ものすごく簡単な例: ([abap34.com/ml-lecture/supplement/EDA.html](https://abap34.github.io/ml-lecture/supplement/EDA.html))
+## ものすごく簡単な例: ([abap34.com/ml-lecture/supplement/EDA.html](supplement/EDA.html))
 
 
 ![bg right h:600](img/ch07_image.png)

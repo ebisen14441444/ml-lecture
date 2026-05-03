@@ -36,7 +36,7 @@ math: mathjax
 
 先に、コンペのルールなどの話をします　
 
-https://abap34.github.io/ml-lecture/supplement/competetion.pdf
+../supplement/competetion.pdf
 
 (※ あとからこの資料を読んでいる人は飛ばしても大丈夫です)
 
