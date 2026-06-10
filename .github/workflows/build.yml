@@ -1,9 +1,6 @@
 name: Build slide and pages and deploy
 
 on:
-  push:
-    branches: ["main"]
-
   workflow_dispatch:
 
 permissions:
