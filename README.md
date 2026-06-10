@@ -1,10 +1,13 @@
 # ml-lecture
 
-機械学習講習会の資料を年度別に公開するためのリポジトリです。
+機械学習講習会の資料を公開するためのリポジトリです。
 
 ## 公開ページ
 
-GitHub Pages でルートの `index.html` を公開します。
+Cloudflare Pages の `ml-lecture-site` で公開しています。
+
+- 公開サイト: https://ml-lecture.com/
+- 管理画面の URL とトークン: [ADMIN.md](ADMIN.md)
 
 ## 構成
 
