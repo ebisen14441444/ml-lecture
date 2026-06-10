@@ -1,0 +1,27 @@
+site_name: 機械学習講習会
+
+theme:
+  name: material
+
+nav:
+  - はじめに: index.md
+  - Python基礎: python-basics.md
+  - if文: if.md
+  - for文: for.md
+  - 関数: functions.md
+  - クラス: classes.md
+  - Pandas: pandas.md
+
+markdown_extensions:
+  - admonition
+  - pymdownx.details
+  - pymdownx.superfences
+  - tables
+  - toc:
+      permalink: true
+
+extra_javascript:
+  - javascripts/run-python.js
+
+extra_css:
+  - stylesheets/run-python.css

@@ -1,0 +1,11 @@
+{
+  "name": "ml-lecture",
+  "private": true,
+  "scripts": {
+    "build": "python3 scripts/build_cloudflare_pages.py",
+    "deploy": "npm run build && find dist -name .DS_Store -delete && wrangler pages deploy dist --commit-dirty=true"
+  },
+  "devDependencies": {
+    "wrangler": "^4.96.0"
+  }
+}

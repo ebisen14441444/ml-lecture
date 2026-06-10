@@ -1,5 +1,11 @@
 
 2023/
+.DS_Store
+/dist/
+/node_modules/
+/.wrangler/
+/_worker.bundle
+/trap-course/.venv/
 /memo
 /img
 /competetion

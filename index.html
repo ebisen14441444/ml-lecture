@@ -7,7 +7,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'none'">
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <title>機械学習講習会</title>
-  <meta name="description" content="年度別に機械学習講習会の資料を公開するためのポータルサイトです。">
+  <meta name="description" content="講習会別に機械学習講習会の資料を公開するためのポータルサイトです。">
   <link rel="stylesheet" href="assets/site.css">
 </head>
 <body>
@@ -18,8 +18,8 @@
         <span>機械学習講習会</span>
       </a>
       <nav class="nav-links" aria-label="主要リンク">
-        <a href="#years">年度別資料</a>
-        <a href="#security">公開方針</a>
+        <a href="#supplements">補足資料</a>
+        <a href="#courses">講習会別資料</a>
         <a href="LICENSE">License</a>
       </nav>
     </div>
@@ -28,30 +28,69 @@
   <main>
     <section class="site-shell hero">
       <div>
-        <p class="eyebrow">Machine Learning Lecture Archive</p>
-        <h1>年度別に使える機械学習講習会資料</h1>
+        <!-- <p class="eyebrow">Machine Learning Lecture Archive</p> -->
+        <h1>Machine Learning Lecture Archive</h1>
         <p class="lead">
-          過年度の講義スライドを整理し、これから追加される年度の資料も同じ場所から辿れるようにした公開用サイトです。
+          Kaggle班で実施した講習会の資料を講習会別に公開するためのポータルサイトです。
         </p>
       </div>
-      <aside class="hero-panel" aria-label="公開状況">
-        <h2>公開状況</h2>
-        <ul class="status-list">
-          <li><span>2024年度</span><span class="badge">公開中</span></li>
-          <li><span>2025年度</span><span class="badge">準備中</span></li>
-        </ul>
-      </aside>
     </section>
 
-    <section class="site-shell section" id="years">
+    <section class="site-shell section" id="supplements">
       <div class="section-head">
-        <h2>年度別資料</h2>
-        <p class="section-note">各年度のページから、全体スライド、各回PDF、補足資料にアクセスできます。</p>
+        <h2>事前準備・補足資料</h2>
+        <p class="section-note">初回参加前や演習中に参照しやすいよう、よく使う資料をまとめています。</p>
       </div>
-      <div class="year-grid">
+      <div class="scroll-row" id="dynamic-supplements">
+        <a class="material-card" href="years/2024/supplement/colab.html">
+          <span class="card-kicker">Setup</span>
+          <h3 class="card-title">Google Colaboratory の使い方</h3>
+          <p class="card-text">環境構築に不安がある人向けに、ColabとJupyter Notebookの基本を確認できます。</p>
+          <span class="card-meta">
+            <span class="pill">Colab</span>
+            <span class="pill">Notebook</span>
+          </span>
+        </a>
+        <a class="material-card" href="years/2024/supplement/pandas.html">
+          <span class="card-kicker">Cheat Sheet</span>
+          <h3 class="card-title">Pandas 基本操作チートシート</h3>
+          <p class="card-text">表形式データの読み込み、列選択、絞り込み、集計など、機械学習前処理でよく使う操作を確認できます。</p>
+          <span class="card-meta">
+            <span class="pill">Pandas</span>
+            <span class="pill">Python</span>
+          </span>
+        </a>
+      </div>
+    </section>
+
+    <section class="site-shell section" id="courses">
+      <div class="section-head">
+        <h2>講習会別資料</h2>
+        <p class="section-note">各講習会のページから、全体スライド、各回PDF、補足資料にアクセスできます。</p>
+      </div>
+      <div class="scroll-row" id="dynamic-courses">
+        <a class="year-card" href="/course?id=course-2026-python-basics">
+          <span class="card-kicker">Course</span>
+          <h3 class="card-title">Python基礎講習会</h3>
+          <p class="card-text">Python基礎講習会の講義資料を掲載します。</p>
+          <span class="card-meta">
+            <span class="pill">2026</span>
+            <span class="pill">1 lectures</span>
+            <span class="pill">0 materials</span>
+          </span>
+        </a>
+        <a class="year-card" href="years/2025/">
+          <span class="card-kicker">Archive</span>
+          <h3 class="card-title">2025機械学習講習会</h3>
+          <p class="card-text">2025年度の講義スライドと演習用Notebookを掲載しています。</p>
+          <span class="card-meta">
+            <span class="pill">PDF</span>
+            <span class="pill">Notebook</span>
+          </span>
+        </a>
         <a class="year-card" href="years/2024/">
           <span class="card-kicker">Archive</span>
-          <h3 class="card-title">2024年度</h3>
+          <h3 class="card-title">2024機械学習講習会</h3>
           <p class="card-text">学習、勾配降下法、自動微分、ニューラルネットワーク、PyTorch実装、応用までの全7回です。</p>
           <span class="card-meta">
             <span class="pill">PDF</span>
@@ -59,24 +98,6 @@
             <span class="pill">Supplement</span>
           </span>
         </a>
-        <a class="year-card" href="years/2025/">
-          <span class="card-kicker">Coming Soon</span>
-          <h3 class="card-title">2025年度</h3>
-          <p class="card-text">資料追加用の置き場です。後からスライドや補足資料を同じ形式で追加できます。</p>
-          <span class="card-meta">
-            <span class="pill">準備中</span>
-          </span>
-        </a>
-      </div>
-    </section>
-
-    <section class="site-shell section" id="security">
-      <div class="notice">
-        <h3>公開方針</h3>
-        <p>
-          トップページは外部スクリプト、入力フォーム、トラッキングを使わない静的HTMLとして作成しています。
-          年度別アーカイブには元資料を保ち、ライセンスと著作権表示を残しています。
-        </p>
       </div>
     </section>
   </main>
@@ -86,5 +107,6 @@
       <p>Materials are provided under the license included in this repository.</p>
     </div>
   </footer>
+  <script src="assets/public-supplements.js?v=20260610-admin-courses"></script>
 </body>
 </html>

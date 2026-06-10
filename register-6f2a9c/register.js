@@ -1,0 +1,639 @@
+const REGISTER_PATH = "register-6f2a9c";
+const ADMIN_TOKEN_STORAGE_KEY = "mlLectureAdminToken";
+const SUPPLEMENT_LECTURE_ID = "supplement-materials";
+
+const adminAuthForm = document.querySelector("#admin-auth-form");
+const adminAuthMessage = document.querySelector("#admin-auth-message");
+const adminLogoutButton = document.querySelector("#admin-logout-button");
+const adminPanel = document.querySelector("#admin-panel");
+const registeredPanel = document.querySelector("#registered-panel");
+const courseForm = document.querySelector("#course-form");
+const lectureForm = document.querySelector("#lecture-form");
+const materialForm = document.querySelector("#material-form");
+const courseMessage = document.querySelector("#course-message");
+const lectureMessage = document.querySelector("#lecture-message");
+const materialMessage = document.querySelector("#material-message");
+const courseSelect = document.querySelector("#course-select");
+const lectureSelect = document.querySelector("#lecture-select");
+const materialLectureField = document.querySelector("#material-lecture-field");
+const targetTypeSelect = document.querySelector("#target-type-select");
+const courseList = document.querySelector("#registered-courses");
+const lectureList = document.querySelector("#registered-lectures");
+const supplementList = document.querySelector("#registered-supplements");
+const materialTypeSelect = materialForm.elements.materialType;
+const materialFileField = document.querySelector("#material-file-field");
+const materialFileInput = materialForm.elements.file;
+const materialUrlField = document.querySelector("#material-url-field");
+const materialUrlInput = materialForm.elements.url;
+const courseFormTitle = document.querySelector("#course-form-title");
+const lectureFormTitle = document.querySelector("#lecture-form-title");
+const materialFormTitle = document.querySelector("#material-form-title");
+const courseSubmitButton = document.querySelector("#course-submit-button");
+const lectureSubmitButton = document.querySelector("#lecture-submit-button");
+const materialSubmitButton = document.querySelector("#material-submit-button");
+const courseResetButton = document.querySelector("#course-reset-button");
+const lectureResetButton = document.querySelector("#lecture-reset-button");
+const materialResetButton = document.querySelector("#material-reset-button");
+
+let courses = [];
+let lectures = [];
+let supplementalMaterials = [];
+let adminToken = sessionStorage.getItem(ADMIN_TOKEN_STORAGE_KEY) || "";
+
+function adminHeaders(extra = {}) {
+  return {
+    "X-Register-Path": REGISTER_PATH,
+    ...(adminToken ? { "X-Admin-Token": adminToken } : {}),
+    ...extra,
+  };
+}
+
+function setMessage(element, text, tone = "normal") {
+  element.textContent = text;
+  element.dataset.tone = tone;
+}
+
+function setAdminUnlocked(isUnlocked) {
+  adminPanel.hidden = !isUnlocked;
+  registeredPanel.hidden = !isUnlocked;
+  adminLogoutButton.hidden = !isUnlocked;
+}
+
+function formatCourseLabel(course) {
+  return `${course.year} ${course.title}`;
+}
+
+function formatCoursePeriod(course) {
+  if (course.startDate && course.endDate) {
+    return `${course.startDate} - ${course.endDate}`;
+  }
+  return "";
+}
+
+function formatLectureLabel(lecture) {
+  const title = lecture.title ? ` ${lecture.title}` : "";
+  return `${lecture.year}年度 第${lecture.lectureNo}回${title}`;
+}
+
+function formatFileSize(bytes) {
+  if (bytes === 0 || !Number.isFinite(bytes)) {
+    return "";
+  }
+  if (bytes >= 1024 * 1024) {
+    return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+  }
+  return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+}
+
+function selectedCourseYear(courseId) {
+  return courses.find((course) => course.id === courseId)?.year || "";
+}
+
+function scrollToForm(form) {
+  form.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+function renderCourseOptions() {
+  const selected = courseSelect.value;
+  courseSelect.replaceChildren();
+
+  const placeholder = document.createElement("option");
+  placeholder.value = "";
+  placeholder.textContent = "講習会を選択";
+  courseSelect.append(placeholder);
+
+  for (const course of courses) {
+    const option = document.createElement("option");
+    option.value = course.id;
+    option.textContent = formatCourseLabel(course);
+    courseSelect.append(option);
+  }
+
+  if (courses.some((course) => course.id === selected)) {
+    courseSelect.value = selected;
+  }
+}
+
+function renderLectureOptions() {
+  const selected = lectureSelect.value;
+  lectureSelect.replaceChildren();
+
+  const placeholder = document.createElement("option");
+  placeholder.value = "";
+  placeholder.textContent = "講義を選択";
+  lectureSelect.append(placeholder);
+
+  for (const lecture of lectures) {
+    const option = document.createElement("option");
+    option.value = lecture.id;
+    option.textContent = formatLectureLabel(lecture);
+    lectureSelect.append(option);
+  }
+
+  if (lectures.some((lecture) => lecture.id === selected)) {
+    lectureSelect.value = selected;
+  }
+}
+
+function updateCourseFormMode() {
+  const isEditing = Boolean(courseForm.elements.id.value);
+  courseFormTitle.textContent = isEditing ? "講習会編集" : "講習会登録";
+  courseSubmitButton.textContent = isEditing ? "講習会を更新" : "講習会を作成";
+  courseResetButton.hidden = !isEditing;
+}
+
+function updateLectureFormMode() {
+  const isEditing = Boolean(lectureForm.elements.id.value);
+  lectureFormTitle.textContent = isEditing ? "講義編集" : "講義登録";
+  lectureSubmitButton.textContent = isEditing ? "講義を更新" : "講義を作成";
+  lectureResetButton.hidden = !isEditing;
+}
+
+function updateMaterialFormMode() {
+  const isEditing = Boolean(materialForm.elements.id.value);
+  materialFormTitle.textContent = isEditing ? "資料編集" : "資料登録";
+  materialSubmitButton.textContent = isEditing ? "資料を更新" : "資料を登録";
+  materialResetButton.hidden = !isEditing;
+  updateMaterialInputMode();
+}
+
+function resetCourseForm() {
+  courseForm.reset();
+  courseForm.elements.id.value = "";
+  setMessage(courseMessage, "");
+  updateCourseFormMode();
+}
+
+function resetLectureForm() {
+  lectureForm.reset();
+  lectureForm.elements.id.value = "";
+  lectureForm.elements.year.value = "";
+  setMessage(lectureMessage, "");
+  updateLectureFormMode();
+}
+
+function resetMaterialForm() {
+  materialForm.reset();
+  materialForm.elements.id.value = "";
+  setMessage(materialMessage, "");
+  updateTargetTypeMode();
+  updateMaterialFormMode();
+}
+
+function editCourse(course) {
+  courseForm.elements.id.value = course.id;
+  courseForm.elements.year.value = course.year || "";
+  courseForm.elements.visibility.value = course.visibility || "public";
+  courseForm.elements.startDate.value = course.startDate || "";
+  courseForm.elements.endDate.value = course.endDate || "";
+  courseForm.elements.totalLectures.value = course.totalLectures || "";
+  courseForm.elements.title.value = course.title || "";
+  courseForm.elements.description.value = course.description || "";
+  courseForm.elements.href.value = course.href || "";
+  setMessage(courseMessage, "編集中です。");
+  updateCourseFormMode();
+  scrollToForm(courseForm);
+}
+
+function editLecture(lecture) {
+  lectureForm.elements.id.value = lecture.id;
+  lectureForm.elements.courseId.value = lecture.courseId || "";
+  lectureForm.elements.year.value = lecture.year || "";
+  lectureForm.elements.lectureDate.value = lecture.lectureDate || "";
+  lectureForm.elements.lectureNo.value = lecture.lectureNo || "";
+  lectureForm.elements.title.value = lecture.title || "";
+  lectureForm.elements.note.value = lecture.note || "";
+  setMessage(lectureMessage, "編集中です。");
+  updateLectureFormMode();
+  scrollToForm(lectureForm);
+}
+
+function editMaterial(material, targetType) {
+  materialForm.elements.id.value = material.id;
+  targetTypeSelect.value = targetType;
+  lectureSelect.value = targetType === "lecture" ? material.lectureId : "";
+  materialForm.elements.title.value = material.title || "";
+  materialTypeSelect.value = material.materialType || "other";
+  materialForm.elements.visibility.value = material.visibility || "unlisted";
+  materialUrlInput.value = material.externalUrl || "";
+  materialForm.elements.note.value = material.note || "";
+  setMessage(materialMessage, "編集中です。ファイル本体を差し替える場合は新規登録してください。");
+  updateTargetTypeMode();
+  updateMaterialFormMode();
+  scrollToForm(materialForm);
+}
+
+function createEditButton(label, onClick) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.textContent = label;
+  button.addEventListener("click", onClick);
+  return button;
+}
+
+function createMaterialList(materialItems, targetType = "lecture") {
+  const materials = document.createElement("ul");
+  materials.className = "resource-list";
+
+  if (materialItems.length === 0) {
+    const empty = document.createElement("li");
+    empty.className = "resource-row";
+    empty.textContent = "資料はまだ登録されていません。";
+    materials.append(empty);
+    return materials;
+  }
+
+  for (const material of materialItems) {
+    const item = document.createElement("li");
+    item.className = "resource-row";
+
+    const body = document.createElement("div");
+    const materialTitle = document.createElement("div");
+    materialTitle.className = "resource-title";
+    materialTitle.textContent = material.title;
+    body.append(materialTitle);
+
+    const meta = document.createElement("div");
+    meta.className = "resource-meta";
+    meta.textContent = [
+      material.materialType.toUpperCase(),
+      material.visibility,
+      material.externalUrl ? new URL(material.externalUrl).hostname : material.fileName,
+      formatFileSize(material.fileSize),
+    ]
+      .filter(Boolean)
+      .join(" / ");
+    body.append(meta);
+
+    if (material.note) {
+      const note = document.createElement("p");
+      note.className = "resource-note";
+      note.textContent = material.note;
+      body.append(note);
+    }
+
+    const actions = document.createElement("div");
+    actions.className = "resource-actions";
+    const link = document.createElement("a");
+    link.href = material.downloadUrl;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    link.textContent = "Open";
+    actions.append(link);
+    actions.append(createEditButton("編集", () => editMaterial(material, targetType)));
+
+    item.append(body, actions);
+    materials.append(item);
+  }
+
+  return materials;
+}
+
+function createLectureCard(lecture) {
+  const section = document.createElement("section");
+  section.className = "lecture-card";
+
+  const header = document.createElement("div");
+  header.className = "lecture-card-header";
+
+  const title = document.createElement("h3");
+  title.textContent = formatLectureLabel(lecture);
+  header.append(title);
+
+  const actions = document.createElement("div");
+  actions.className = "resource-actions";
+  if (lecture.lectureDate) {
+    const date = document.createElement("span");
+    date.className = "pill";
+    date.textContent = lecture.lectureDate;
+    actions.append(date);
+  }
+  actions.append(createEditButton("編集", () => editLecture(lecture)));
+  header.append(actions);
+
+  section.append(header);
+
+  const course = courses.find((item) => item.id === lecture.courseId);
+  if (course) {
+    const courseMeta = document.createElement("p");
+    courseMeta.className = "resource-meta";
+    courseMeta.textContent = formatCourseLabel(course);
+    section.append(courseMeta);
+  }
+
+  if (lecture.note) {
+    const note = document.createElement("p");
+    note.className = "resource-note";
+    note.textContent = lecture.note;
+    section.append(note);
+  }
+
+  section.append(createMaterialList(lecture.materials, "lecture"));
+  return section;
+}
+
+function renderSupplements() {
+  supplementList.replaceChildren();
+
+  const section = document.createElement("section");
+  section.className = "lecture-card";
+  const title = document.createElement("h3");
+  title.textContent = "事前準備・補足資料";
+  section.append(title);
+  section.append(createMaterialList(supplementalMaterials, "supplement"));
+  supplementList.append(section);
+}
+
+function renderCourses() {
+  courseList.replaceChildren();
+
+  if (courses.length === 0) {
+    const notice = document.createElement("div");
+    notice.className = "notice";
+    notice.textContent = "まだ講習会が登録されていません。";
+    courseList.append(notice);
+    return;
+  }
+
+  for (const course of courses) {
+    const section = document.createElement("section");
+    section.className = "lecture-card";
+
+    const header = document.createElement("div");
+    header.className = "lecture-card-header";
+
+    const title = document.createElement("h3");
+    title.textContent = formatCourseLabel(course);
+    header.append(title);
+
+    const actions = document.createElement("div");
+    actions.className = "resource-actions";
+    const visibility = document.createElement("span");
+    visibility.className = "pill";
+    visibility.textContent = course.visibility;
+    actions.append(visibility);
+    actions.append(createEditButton("編集", () => editCourse(course)));
+    header.append(actions);
+    section.append(header);
+
+    if (course.description) {
+      const description = document.createElement("p");
+      description.className = "resource-note";
+      description.textContent = course.description;
+      section.append(description);
+    }
+
+    const meta = document.createElement("p");
+    meta.className = "resource-meta";
+    meta.textContent = [
+      formatCoursePeriod(course),
+      course.totalLectures ? `全${course.totalLectures}回` : "",
+      `${course.lectureCount} lectures`,
+      `${course.materialCount} materials`,
+    ]
+      .filter(Boolean)
+      .join(" / ");
+    section.append(meta);
+
+    courseList.append(section);
+  }
+}
+
+function renderLectures() {
+  lectureList.replaceChildren();
+
+  if (lectures.length === 0) {
+    const notice = document.createElement("div");
+    notice.className = "notice";
+    notice.textContent = "まだ講義が登録されていません。";
+    lectureList.append(notice);
+    return;
+  }
+
+  for (const lecture of lectures) {
+    lectureList.append(createLectureCard(lecture));
+  }
+}
+
+function render() {
+  renderCourseOptions();
+  renderLectureOptions();
+  renderCourses();
+  renderSupplements();
+  renderLectures();
+}
+
+function updateTargetTypeMode() {
+  const isSupplement = targetTypeSelect.value === "supplement";
+
+  lectureSelect.required = !isSupplement;
+  lectureSelect.disabled = isSupplement;
+  materialLectureField.hidden = isSupplement;
+}
+
+function updateMaterialInputMode() {
+  const isUrl = materialTypeSelect.value === "url";
+  const isEditing = Boolean(materialForm.elements.id.value);
+
+  materialFileField.hidden = isUrl || isEditing;
+  materialFileInput.required = !isUrl && !isEditing;
+  materialFileInput.disabled = isUrl || isEditing;
+
+  materialUrlField.hidden = !isUrl;
+  materialUrlInput.required = isUrl;
+  materialUrlInput.disabled = !isUrl;
+}
+
+async function loadData() {
+  const [coursesResponse, lecturesResponse] = await Promise.all([
+    fetch("/api/courses", { headers: adminHeaders() }),
+    fetch("/api/lectures", { headers: adminHeaders() }),
+  ]);
+
+  if (coursesResponse.status === 404 || lecturesResponse.status === 404) {
+    throw new Error("管理トークンが違うか、管理画面URLが違います。");
+  }
+  if (!coursesResponse.ok) {
+    throw new Error("登録済み講習会を読み込めませんでした。");
+  }
+  if (!lecturesResponse.ok) {
+    throw new Error("登録済み講義を読み込めませんでした。");
+  }
+
+  const coursesResult = await coursesResponse.json();
+  const lecturesResult = await lecturesResponse.json();
+  courses = coursesResult.courses || [];
+  lectures = lecturesResult.lectures || [];
+  supplementalMaterials = lecturesResult.supplementalMaterials || [];
+  render();
+}
+
+async function sendJson(url, method, payload) {
+  const response = await fetch(url, {
+    method,
+    headers: adminHeaders({ "Content-Type": "application/json" }),
+    body: JSON.stringify(payload),
+  });
+  const result = await response.json();
+  if (!response.ok) {
+    throw new Error(result.error || "保存できませんでした。");
+  }
+  return result;
+}
+
+courseForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const isEditing = Boolean(courseForm.elements.id.value);
+  setMessage(courseMessage, isEditing ? "更新しています..." : "作成しています...");
+
+  const payload = Object.fromEntries(new FormData(courseForm).entries());
+
+  try {
+    const result = await sendJson("/api/courses", isEditing ? "PUT" : "POST", payload);
+    resetCourseForm();
+    await loadData();
+    courseSelect.value = result.course.id;
+    setMessage(courseMessage, isEditing ? "講習会を更新しました。" : "講習会を作成しました。", "success");
+  } catch (error) {
+    setMessage(courseMessage, error.message, "error");
+  }
+});
+
+lectureForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const isEditing = Boolean(lectureForm.elements.id.value);
+  setMessage(lectureMessage, isEditing ? "更新しています..." : "作成しています...");
+
+  lectureForm.elements.year.value = selectedCourseYear(courseSelect.value);
+  const payload = Object.fromEntries(new FormData(lectureForm).entries());
+
+  try {
+    const result = await sendJson("/api/lectures", isEditing ? "PUT" : "POST", payload);
+    resetLectureForm();
+    await loadData();
+    lectureSelect.value = result.lecture.id;
+    setMessage(lectureMessage, isEditing ? "講義を更新しました。" : "講義を作成しました。", "success");
+  } catch (error) {
+    setMessage(lectureMessage, error.message, "error");
+  }
+});
+
+materialForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const isEditing = Boolean(materialForm.elements.id.value);
+  setMessage(
+    materialMessage,
+    isEditing
+      ? "更新しています..."
+      : materialTypeSelect.value === "url"
+        ? "登録しています..."
+        : "アップロードしています..."
+  );
+
+  try {
+    if (isEditing) {
+      const payload = Object.fromEntries(new FormData(materialForm).entries());
+      const result = await sendJson("/api/materials", "PUT", payload);
+      resetMaterialForm();
+      lectures = result.lectures || [];
+      supplementalMaterials = result.supplementalMaterials || [];
+      render();
+      setMessage(materialMessage, "資料を更新しました。", "success");
+      return;
+    }
+
+    const response = await fetch("/api/materials", {
+      method: "POST",
+      headers: adminHeaders(),
+      body: new FormData(materialForm),
+    });
+    const result = await response.json();
+
+    if (!response.ok) {
+      throw new Error(result.error || "資料を登録できませんでした。");
+    }
+
+    const selectedLectureId = materialForm.elements.lectureId.value;
+    const selectedTargetType = materialForm.elements.targetType.value;
+    resetMaterialForm();
+    targetTypeSelect.value = selectedTargetType;
+    lectureSelect.value = selectedLectureId;
+    updateTargetTypeMode();
+    lectures = result.lectures || [];
+    supplementalMaterials = result.supplementalMaterials || [];
+    render();
+    setMessage(materialMessage, "資料を登録しました。", "success");
+  } catch (error) {
+    setMessage(materialMessage, error.message, "error");
+  }
+});
+
+courseResetButton.addEventListener("click", resetCourseForm);
+lectureResetButton.addEventListener("click", resetLectureForm);
+materialResetButton.addEventListener("click", resetMaterialForm);
+materialTypeSelect.addEventListener("change", updateMaterialInputMode);
+targetTypeSelect.addEventListener("change", updateTargetTypeMode);
+
+courseSelect.addEventListener("change", () => {
+  lectureForm.elements.year.value = selectedCourseYear(courseSelect.value);
+});
+
+adminAuthForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const token = adminAuthForm.elements.adminToken.value.trim();
+  if (!token) {
+    setMessage(adminAuthMessage, "管理トークンを入力してください。", "error");
+    return;
+  }
+
+  adminToken = token;
+  sessionStorage.setItem(ADMIN_TOKEN_STORAGE_KEY, adminToken);
+  setMessage(adminAuthMessage, "確認しています...");
+
+  try {
+    await loadData();
+    setAdminUnlocked(true);
+    adminAuthForm.elements.adminToken.value = "";
+    setMessage(adminAuthMessage, "管理画面を開きました。", "success");
+  } catch (error) {
+    adminToken = "";
+    sessionStorage.removeItem(ADMIN_TOKEN_STORAGE_KEY);
+    setAdminUnlocked(false);
+    setMessage(adminAuthMessage, error.message || "管理トークンを確認してください。", "error");
+  }
+});
+
+adminLogoutButton.addEventListener("click", () => {
+  adminToken = "";
+  sessionStorage.removeItem(ADMIN_TOKEN_STORAGE_KEY);
+  courses = [];
+  lectures = [];
+  supplementalMaterials = [];
+  resetCourseForm();
+  resetLectureForm();
+  resetMaterialForm();
+  setAdminUnlocked(false);
+  setMessage(adminAuthMessage, "ログアウトしました。");
+});
+
+updateCourseFormMode();
+updateLectureFormMode();
+updateMaterialFormMode();
+updateTargetTypeMode();
+setAdminUnlocked(false);
+
+if (adminToken) {
+  loadData()
+    .then(() => {
+      setAdminUnlocked(true);
+      setMessage(adminAuthMessage, "管理画面を開きました。", "success");
+    })
+    .catch(() => {
+      adminToken = "";
+      sessionStorage.removeItem(ADMIN_TOKEN_STORAGE_KEY);
+      setAdminUnlocked(false);
+      setMessage(adminAuthMessage, "管理トークンを入力してください。");
+    });
+} else {
+  setMessage(adminAuthMessage, "管理トークンを入力してください。");
+}

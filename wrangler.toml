@@ -1,0 +1,12 @@
+name = "ml-lecture"
+pages_build_output_dir = "./dist"
+compatibility_date = "2026-06-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "ml-lecture-db"
+database_id = "eff5236d-af71-43e0-813c-d6b76a4ff1b2"
+
+[[r2_buckets]]
+binding = "MATERIALS_BUCKET"
+bucket_name = "ml-lecture-materials"

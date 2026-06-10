@@ -8,9 +8,9 @@ github_id: abap34
 mail: abap0002@gmail.com
 ogp_url:  https://abap34.github.io/ml-lecture/supplement/img/thumbnail.png
 description: 機械学習講習会 第0回の講義資料です。
-url: https://abap34.github.io/ml-lecture/supplement/preface.html
-site_name: abap34.github.io
-twitter_site: abap34
+url: preface.html
+site_name: Machine Learning Lecture Archive
+twitter_site: 
 ---
 
 このページは、[東京工業大学デジタル創作同好会traP Kaggle班](https://trap.jp/kaggle/) の主催する、「機械学習講習会」 の資料です。　
@@ -126,6 +126,5 @@ twitter_site: abap34
 
 
 この講習会資料は [almo](https://github.com/abap34/almo) によって作成されました。
-
 
 

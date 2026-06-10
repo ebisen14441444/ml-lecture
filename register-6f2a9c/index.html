@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <title>資料登録 | 機械学習講習会</title>
+  <link rel="stylesheet" href="../assets/site.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="site-shell top-nav">
+      <a class="brand" href="../" aria-label="機械学習講習会 ホーム">
+        <span class="brand-mark">ML</span>
+        <span>機械学習講習会</span>
+      </a>
+    </div>
+  </header>
+
+  <main>
+    <section class="site-shell hero">
+      <div>
+        <h1>資料登録</h1>
+        <p class="lead">講習会を作成し、その中の講義や補足資料に PDF / PPT / Notebook / URL を紐づけます。</p>
+      </div>
+    </section>
+
+    <section class="site-shell section">
+      <form class="register-form admin-auth-form" id="admin-auth-form">
+        <div class="form-title-row">
+          <h2>管理画面ログイン</h2>
+        </div>
+        <label>
+          <span>管理トークン</span>
+          <input name="adminToken" type="password" autocomplete="current-password" required>
+        </label>
+        <div class="form-actions">
+          <button class="primary-button" type="submit">管理画面を開く</button>
+          <button class="secondary-button" type="button" id="admin-logout-button" hidden>ログアウト</button>
+        </div>
+        <p class="form-message" id="admin-auth-message" role="status"></p>
+      </form>
+    </section>
+
+    <section class="site-shell section" id="admin-panel" hidden>
+      <div class="form-stack">
+        <form class="register-form" id="course-form">
+          <input type="hidden" name="id">
+          <div class="form-title-row">
+            <h2 id="course-form-title">講習会登録</h2>
+          </div>
+          <div class="form-grid">
+            <label>
+              <span>年度</span>
+              <input name="year" inputmode="numeric" maxlength="12" placeholder="2026" required>
+            </label>
+            <label>
+              <span>公開範囲</span>
+              <select name="visibility">
+                <option value="public">Public</option>
+                <option value="unlisted">Unlisted</option>
+                <option value="private">Private</option>
+              </select>
+            </label>
+          </div>
+          <div class="form-grid">
+            <label>
+              <span>実施開始日</span>
+              <input name="startDate" type="date" required>
+            </label>
+            <label>
+              <span>実施終了日</span>
+              <input name="endDate" type="date" required>
+            </label>
+          </div>
+          <label>
+            <span>全何回</span>
+            <input name="totalLectures" type="number" min="1" step="1" placeholder="3" required>
+          </label>
+          <label>
+            <span>講習会名</span>
+            <input name="title" autocomplete="off" maxlength="120" placeholder="2026機械学習講習会" required>
+          </label>
+          <label>
+            <span>概要</span>
+            <textarea name="description" rows="3" maxlength="400"></textarea>
+          </label>
+          <label>
+            <span>リンク先</span>
+            <input name="href" autocomplete="off" maxlength="2048" placeholder="/years/2026/">
+          </label>
+          <div class="form-actions">
+            <button class="primary-button" type="submit" id="course-submit-button">講習会を作成</button>
+            <button class="secondary-button" type="button" id="course-reset-button" hidden>新規に戻す</button>
+          </div>
+          <p class="form-message" id="course-message" role="status"></p>
+        </form>
+
+        <form class="register-form" id="lecture-form">
+          <input type="hidden" name="id">
+          <input type="hidden" name="year">
+          <div class="form-title-row">
+            <h2 id="lecture-form-title">講義登録</h2>
+          </div>
+          <label>
+            <span>紐づける講習会</span>
+            <select name="courseId" id="course-select" required>
+              <option value="">講習会を選択</option>
+            </select>
+          </label>
+          <div class="form-grid">
+            <label>
+              <span>実施日</span>
+              <input name="lectureDate" type="date" required>
+            </label>
+            <label>
+              <span>第何回</span>
+              <input name="lectureNo" type="number" min="1" step="1" placeholder="1" required>
+            </label>
+          </div>
+          <label>
+            <span>講義タイトル</span>
+            <input name="title" autocomplete="off" maxlength="120" placeholder="空でもOK">
+          </label>
+          <label>
+            <span>概要</span>
+            <textarea name="note" rows="3" maxlength="600"></textarea>
+          </label>
+          <div class="form-actions">
+            <button class="primary-button" type="submit" id="lecture-submit-button">講義を作成</button>
+            <button class="secondary-button" type="button" id="lecture-reset-button" hidden>新規に戻す</button>
+          </div>
+          <p class="form-message" id="lecture-message" role="status"></p>
+        </form>
+
+        <form class="register-form" id="material-form">
+          <input type="hidden" name="id">
+          <div class="form-title-row">
+            <h2 id="material-form-title">資料登録</h2>
+          </div>
+          <label>
+            <span>登録先</span>
+            <select name="targetType" id="target-type-select">
+              <option value="lecture">講義に紐づける</option>
+              <option value="supplement">事前準備・補足資料</option>
+            </select>
+          </label>
+          <label id="material-lecture-field">
+            <span>紐づける講義</span>
+            <select name="lectureId" id="lecture-select" required>
+              <option value="">講義を選択</option>
+            </select>
+          </label>
+          <label>
+            <span>資料タイトル</span>
+            <input name="title" autocomplete="off" maxlength="120" placeholder="第1回スライド" required>
+          </label>
+          <div class="form-grid">
+            <label>
+              <span>資料種別</span>
+              <select name="materialType">
+                <option value="pdf">PDF</option>
+                <option value="ppt">PPT</option>
+                <option value="pptx">PPTX</option>
+                <option value="notebook">Notebook</option>
+                <option value="url">URL</option>
+                <option value="other">Other</option>
+              </select>
+            </label>
+            <label>
+              <span>公開範囲</span>
+              <select name="visibility">
+                <option value="unlisted">Unlisted</option>
+                <option value="public">Public</option>
+                <option value="private">Private</option>
+              </select>
+            </label>
+          </div>
+          <label id="material-file-field">
+            <span>ファイル</span>
+            <input name="file" type="file" accept=".pdf,.ppt,.pptx,.ipynb" required>
+          </label>
+          <label id="material-url-field" hidden>
+            <span>URL</span>
+            <input name="url" type="url" inputmode="url" placeholder="https://example.com/material" disabled>
+          </label>
+          <label>
+            <span>メモ</span>
+            <textarea name="note" rows="4" maxlength="600"></textarea>
+          </label>
+          <div class="form-actions">
+            <button class="primary-button" type="submit" id="material-submit-button">資料を登録</button>
+            <button class="secondary-button" type="button" id="material-reset-button" hidden>新規に戻す</button>
+          </div>
+          <p class="form-message" id="material-message" role="status"></p>
+        </form>
+      </div>
+    </section>
+
+    <section class="site-shell section" id="registered-panel" hidden>
+      <div class="section-head">
+        <h2>登録済み</h2>
+        <p class="section-note">講習会、補足資料、講義ごとの資料を表示しています。</p>
+      </div>
+      <div class="lecture-list" id="registered-courses"></div>
+      <div class="lecture-list" id="registered-supplements"></div>
+      <div class="lecture-list" id="registered-lectures"></div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="site-shell">
+      <p>このページはサイト内からリンクしていません。</p>
+    </div>
+  </footer>
+
+  <script src="./register.js?v=20260610-admin-token"></script>
+</body>
+</html>

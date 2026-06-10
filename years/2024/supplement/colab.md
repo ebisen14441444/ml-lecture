@@ -8,9 +8,9 @@ github_id: abap34
 mail: abap0002@gmail.com
 ogp_url: https://abap34.github.io/ml-lecture/supplement/img/colab.png
 description: 機械学習講習会 第0回の講義資料です。
-url: https://abap34.github.io/ml-lecture/supplement/colab.html
-site_name: abap34.github.io
-twitter_site: abap34
+url: colab.html
+site_name: Machine Learning Lecture Archive
+twitter_site: 
 ---
 
 
@@ -138,5 +138,4 @@ Jupyter Notebook は各セルの出力としてテキストだけでなく画像
 
 
 Jupyter Notebook をうまく活用して、データ分析や機械学習の作業を効率的に進めていきましょう。
-
 
