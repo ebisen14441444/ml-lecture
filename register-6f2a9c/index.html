@@ -201,11 +201,33 @@
     <section class="site-shell section" id="registered-panel" hidden>
       <div class="section-head">
         <h2>登録済み</h2>
-        <p class="section-note">講習会、補足資料、講義ごとの資料を表示しています。</p>
+        <p class="section-note">講習会ごとに講義と資料を確認できます。</p>
       </div>
-      <div class="lecture-list" id="registered-courses"></div>
-      <div class="lecture-list" id="registered-supplements"></div>
-      <div class="lecture-list" id="registered-lectures"></div>
+      <div class="admin-registered-grid">
+        <section class="admin-list-section">
+          <div class="admin-list-heading">
+            <h3>講習会</h3>
+            <span id="course-count">0件</span>
+          </div>
+          <div class="lecture-list" id="registered-courses"></div>
+        </section>
+
+        <section class="admin-list-section">
+          <div class="admin-list-heading">
+            <h3>事前準備・補足資料</h3>
+            <span id="supplement-count">0件</span>
+          </div>
+          <div class="lecture-list" id="registered-supplements"></div>
+        </section>
+
+        <section class="admin-list-section admin-list-section-wide">
+          <div class="admin-list-heading">
+            <h3>講習会別の講義・資料</h3>
+            <span id="lecture-count">0件</span>
+          </div>
+          <div class="lecture-list" id="registered-lectures"></div>
+        </section>
+      </div>
     </section>
   </main>
 

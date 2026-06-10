@@ -20,6 +20,9 @@ const targetTypeSelect = document.querySelector("#target-type-select");
 const courseList = document.querySelector("#registered-courses");
 const lectureList = document.querySelector("#registered-lectures");
 const supplementList = document.querySelector("#registered-supplements");
+const courseCount = document.querySelector("#course-count");
+const lectureCount = document.querySelector("#lecture-count");
+const supplementCount = document.querySelector("#supplement-count");
 const materialTypeSelect = materialForm.elements.materialType;
 const materialFileField = document.querySelector("#material-file-field");
 const materialFileInput = materialForm.elements.file;
@@ -334,18 +337,17 @@ function createLectureCard(lecture) {
 
 function renderSupplements() {
   supplementList.replaceChildren();
+  supplementCount.textContent = `${supplementalMaterials.length}件`;
 
   const section = document.createElement("section");
   section.className = "lecture-card";
-  const title = document.createElement("h3");
-  title.textContent = "事前準備・補足資料";
-  section.append(title);
   section.append(createMaterialList(supplementalMaterials, "supplement"));
   supplementList.append(section);
 }
 
 function renderCourses() {
   courseList.replaceChildren();
+  courseCount.textContent = `${courses.length}件`;
 
   if (courses.length === 0) {
     const notice = document.createElement("div");
@@ -401,17 +403,64 @@ function renderCourses() {
 
 function renderLectures() {
   lectureList.replaceChildren();
+  lectureCount.textContent = `${lectures.length}件`;
 
-  if (lectures.length === 0) {
+  if (courses.length === 0) {
     const notice = document.createElement("div");
     notice.className = "notice";
-    notice.textContent = "まだ講義が登録されていません。";
+    notice.textContent = "講習会を登録すると、ここに講義をまとめて表示します。";
     lectureList.append(notice);
     return;
   }
 
+  const lecturesByCourse = new Map();
   for (const lecture of lectures) {
-    lectureList.append(createLectureCard(lecture));
+    const list = lecturesByCourse.get(lecture.courseId) || [];
+    list.push(lecture);
+    lecturesByCourse.set(lecture.courseId, list);
+  }
+
+  for (const course of courses) {
+    const group = document.createElement("section");
+    group.className = "course-lecture-group";
+
+    const header = document.createElement("div");
+    header.className = "course-lecture-group-header";
+
+    const title = document.createElement("h3");
+    title.textContent = formatCourseLabel(course);
+    header.append(title);
+
+    const meta = document.createElement("span");
+    meta.className = "pill";
+    const courseLectures = lecturesByCourse.get(course.id) || [];
+    meta.textContent = `${courseLectures.length}講義`;
+    header.append(meta);
+    group.append(header);
+
+    const courseMeta = document.createElement("p");
+    courseMeta.className = "resource-meta";
+    courseMeta.textContent = [
+      formatCoursePeriod(course),
+      course.totalLectures ? `全${course.totalLectures}回` : "",
+      `${course.materialCount}資料`,
+    ]
+      .filter(Boolean)
+      .join(" / ");
+    group.append(courseMeta);
+
+    if (courseLectures.length === 0) {
+      const notice = document.createElement("div");
+      notice.className = "notice";
+      notice.textContent = "この講習会にはまだ講義が登録されていません。";
+      group.append(notice);
+    } else {
+      for (const lecture of courseLectures) {
+        group.append(createLectureCard(lecture));
+      }
+    }
+
+    lectureList.append(group);
   }
 }
 

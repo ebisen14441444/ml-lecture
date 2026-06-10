@@ -582,6 +582,68 @@ h2 {
   gap: 16px;
 }
 
+.admin-registered-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.admin-list-section {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.admin-list-section-wide {
+  grid-column: 1 / -1;
+}
+
+.admin-list-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 2px 10px;
+  border-bottom: 1px solid var(--line);
+}
+
+.admin-list-heading h3 {
+  margin: 0;
+  color: var(--brand-dark);
+  font-size: 1.05rem;
+  font-weight: 400;
+}
+
+.admin-list-heading span {
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+
+.course-lecture-group {
+  display: grid;
+  gap: 12px;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--brand);
+  border-radius: 8px;
+  background: linear-gradient(180deg, #ffffff 0%, #f7fcff 100%);
+  box-shadow: 0 10px 28px rgba(14, 116, 144, 0.08);
+}
+
+.course-lecture-group-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.course-lecture-group-header h3 {
+  margin: 0;
+  color: var(--brand-dark);
+  font-size: 1.16rem;
+  font-weight: 400;
+}
+
 .lecture-card {
   display: grid;
   gap: 14px;
@@ -653,7 +715,16 @@ h2 {
     grid-template-columns: 1fr;
   }
 
+  .admin-registered-grid {
+    grid-template-columns: 1fr;
+  }
+
   .lecture-card-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .course-lecture-group-header {
     align-items: flex-start;
     flex-direction: column;
   }
