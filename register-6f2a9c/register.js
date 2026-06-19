@@ -37,6 +37,7 @@ const materialSubmitButton = document.querySelector("#material-submit-button");
 const courseResetButton = document.querySelector("#course-reset-button");
 const lectureResetButton = document.querySelector("#lecture-reset-button");
 const materialResetButton = document.querySelector("#material-reset-button");
+const materialDeleteButton = document.querySelector("#material-delete-button");
 
 let courses = [];
 let lectures = [];
@@ -157,6 +158,7 @@ function updateMaterialFormMode() {
   materialFormTitle.textContent = isEditing ? "資料編集" : "資料登録";
   materialSubmitButton.textContent = isEditing ? "資料を更新" : "資料を登録";
   materialResetButton.hidden = !isEditing;
+  materialDeleteButton.hidden = !isEditing;
   updateMaterialInputMode();
 }
 
@@ -620,6 +622,29 @@ materialForm.addEventListener("submit", async (event) => {
 courseResetButton.addEventListener("click", resetCourseForm);
 lectureResetButton.addEventListener("click", resetLectureForm);
 materialResetButton.addEventListener("click", resetMaterialForm);
+materialDeleteButton.addEventListener("click", async () => {
+  const id = materialForm.elements.id.value;
+  const title = materialForm.elements.title.value || "この資料";
+  if (!id) {
+    return;
+  }
+  if (!confirm(`${title} を削除します。元に戻せません。`)) {
+    return;
+  }
+
+  setMessage(materialMessage, "削除しています...");
+
+  try {
+    const result = await sendJson("/api/materials", "DELETE", { id });
+    resetMaterialForm();
+    lectures = result.lectures || [];
+    supplementalMaterials = result.supplementalMaterials || [];
+    render();
+    setMessage(materialMessage, "資料を削除しました。", "success");
+  } catch (error) {
+    setMessage(materialMessage, error.message, "error");
+  }
+});
 materialTypeSelect.addEventListener("change", updateMaterialInputMode);
 targetTypeSelect.addEventListener("change", updateTargetTypeMode);
 

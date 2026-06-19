@@ -370,3 +370,39 @@ export async function onRequestPut({ env, request }) {
     ...(await listLecturesWithMaterials(env.DB)),
   });
 }
+
+export async function onRequestDelete({ env, request }) {
+  if (!requireRegisterPath(request, env)) {
+    return notFound();
+  }
+
+  let id;
+  try {
+    const payload = await request.json();
+    id = cleanText(payload.id, 80);
+  } catch {
+    return json({ error: "削除する資料を選択してください。" }, 400);
+  }
+
+  if (!id) {
+    return json({ error: "削除する資料を選択してください。" }, 400);
+  }
+
+  const existing = await env.DB.prepare("SELECT * FROM materials WHERE id = ?")
+    .bind(id)
+    .first();
+  if (!existing) {
+    return json({ error: "資料が見つかりません。" }, 404);
+  }
+
+  await env.DB.prepare("DELETE FROM materials WHERE id = ?").bind(id).run();
+
+  if (existing.file_key) {
+    await env.MATERIALS_BUCKET.delete(existing.file_key);
+  }
+
+  return json({
+    deletedId: id,
+    ...(await listLecturesWithMaterials(env.DB)),
+  });
+}

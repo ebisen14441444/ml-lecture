@@ -562,6 +562,23 @@ h2 {
   background: #e0f2fe;
 }
 
+.danger-button {
+  min-height: 44px;
+  padding: 9px 14px;
+  border: 1px solid #fecaca;
+  border-radius: 8px;
+  background: #fef2f2;
+  color: #b91c1c;
+  font: inherit;
+  font-weight: 400;
+  cursor: pointer;
+}
+
+.danger-button:hover {
+  border-color: #ef4444;
+  background: #fee2e2;
+}
+
 .form-message {
   min-height: 1.6em;
   margin: 0;
