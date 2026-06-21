@@ -8,7 +8,7 @@ import {
   toMaterial,
 } from "../shared.js";
 
-const ALLOWED_EXTENSIONS = new Set(["pdf", "ppt", "pptx", "ipynb"]);
+const ALLOWED_EXTENSIONS = new Set(["pdf", "ppt", "pptx", "ipynb", "json"]);
 const ALLOWED_CONTENT_TYPES = new Set([
   "application/pdf",
   "application/vnd.ms-powerpoint",
@@ -82,7 +82,7 @@ function normalizeMaterial(formData) {
 
   const extension = fileExtension(file.name);
   if (!ALLOWED_EXTENSIONS.has(extension)) {
-    throw new Error("PDF、PPT、PPTX、IPYNB のみ登録できます。");
+    throw new Error("PDF、PPT、PPTX、IPYNB、JSON のみ登録できます。");
   }
   if (file.type && !ALLOWED_CONTENT_TYPES.has(file.type)) {
     throw new Error("ファイル形式を確認してください。");
