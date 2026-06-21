@@ -25,12 +25,18 @@ export async function onRequestGet({ env, params, request }) {
     material.content_type === "application/xhtml+xml" ||
     fileName.toLowerCase().endsWith(".html") ||
     fileName.toLowerCase().endsWith(".htm");
+  const isJson =
+    material.content_type === "application/json" ||
+    material.content_type === "application/x-ipynb+json" ||
+    fileName.toLowerCase().endsWith(".json") ||
+    fileName.toLowerCase().endsWith(".ipynb");
+  const disposition = isHtml || isJson ? "attachment" : "inline";
 
   headers.set("Content-Type", material.content_type);
   headers.set("Content-Length", String(object.size));
   headers.set("Cache-Control", "public, max-age=3600");
   headers.set("X-Content-Type-Options", "nosniff");
-  headers.set("Content-Disposition", `${isHtml ? "attachment" : "inline"}; filename="${fileName}"`);
+  headers.set("Content-Disposition", `${disposition}; filename="${fileName}"`);
   if (isHtml) {
     headers.set("Content-Security-Policy", "sandbox");
   }
