@@ -19,10 +19,21 @@ export async function onRequestGet({ env, params, request }) {
   }
 
   const headers = new Headers();
+  const fileName = material.file_name || "material";
+  const isHtml =
+    material.content_type === "text/html" ||
+    material.content_type === "application/xhtml+xml" ||
+    fileName.toLowerCase().endsWith(".html") ||
+    fileName.toLowerCase().endsWith(".htm");
+
   headers.set("Content-Type", material.content_type);
   headers.set("Content-Length", String(object.size));
   headers.set("Cache-Control", "public, max-age=3600");
-  headers.set("Content-Disposition", `inline; filename="${material.file_name}"`);
+  headers.set("X-Content-Type-Options", "nosniff");
+  headers.set("Content-Disposition", `${isHtml ? "attachment" : "inline"}; filename="${fileName}"`);
+  if (isHtml) {
+    headers.set("Content-Security-Policy", "sandbox");
+  }
 
   return new Response(object.body, { headers });
 }
