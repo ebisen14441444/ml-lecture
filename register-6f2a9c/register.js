@@ -79,6 +79,29 @@ function formatLectureLabel(lecture) {
   return `${lecture.year}年度 第${lecture.lectureNo}回${title}`;
 }
 
+function formatLectureNo(lectureNo) {
+  const labels = {
+    1: "第一回",
+    2: "第二回",
+    3: "第三回",
+    4: "第四回",
+    5: "第五回",
+    6: "第六回",
+    7: "第七回",
+    8: "第八回",
+    9: "第九回",
+    10: "第十回",
+  };
+  return labels[lectureNo] || `第${lectureNo}回`;
+}
+
+function formatMaterialLectureOption(lecture) {
+  const course = courses.find((item) => item.id === lecture.courseId);
+  const courseTitle = course?.title || `${lecture.year}年度講習会`;
+  const title = lecture.title ? ` ${lecture.title}` : "";
+  return `${courseTitle} ${formatLectureNo(lecture.lectureNo)}${title}`;
+}
+
 function formatFileSize(bytes) {
   if (bytes === 0 || !Number.isFinite(bytes)) {
     return "";
@@ -130,7 +153,7 @@ function renderLectureOptions() {
   for (const lecture of lectures) {
     const option = document.createElement("option");
     option.value = lecture.id;
-    option.textContent = formatLectureLabel(lecture);
+    option.textContent = formatMaterialLectureOption(lecture);
     lectureSelect.append(option);
   }
 
