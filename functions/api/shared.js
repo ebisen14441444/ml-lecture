@@ -12,14 +12,18 @@ export function json(data, status = 200) {
   });
 }
 
-export function requireRegisterPath(request, env = {}) {
+export function requireRegisterPath(request, env = {}, authSession = null) {
+  if (env.TRAQ_CLIENT_ID && !authSession) {
+    return false;
+  }
+
   if (request.headers.get("X-Register-Path") !== REGISTER_PATH) {
     return false;
   }
 
   const expectedToken = env.ADMIN_TOKEN;
   if (!expectedToken) {
-    return true;
+    return false;
   }
 
   return request.headers.get("X-Admin-Token") === expectedToken;
@@ -79,7 +83,7 @@ export function toMaterial(row) {
     fileSize: row.file_size,
     contentType: row.content_type,
     externalUrl,
-    downloadUrl: externalUrl || `/api/files/${row.id}`,
+    downloadUrl: `/api/files/${row.id}`,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };

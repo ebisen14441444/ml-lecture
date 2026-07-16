@@ -2,6 +2,9 @@ name = "ml-lecture"
 pages_build_output_dir = "./dist"
 compatibility_date = "2026-06-01"
 
+[vars]
+SITE_ORIGIN = "https://ml-lecture.com"
+
 [[d1_databases]]
 binding = "DB"
 database_name = "ml-lecture-db"

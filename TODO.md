@@ -2,13 +2,15 @@
 
 ## portal site auth and material access logs
 
+Status: implemented (2026-07-16)
+
 目的:
 
 - portal site に traQ OAuth/OIDC 認証を入れる。
 - PDF/PPTX などの資料アクセスログをこちら側で保持する。
 - 部外者による資料取得や無断転載リスクを下げる。
 
-やること:
+実装済み:
 
 - traQ OAuth client を作成し、callback URL を登録する。
 - Cloudflare Pages/Workers 側に OAuth callback を追加する。
@@ -23,10 +25,18 @@
   - accessed at
   - user agent
   - ip hash
-- 必要なら traQ の特定グループ所属チェックを追加する。
+- 既存の静的資料もCloudflare Pages middlewareで認証必須にする。
+- 外部URL資料も認証付きAPIを経由してアクセスログを残す。
+
+残タスク:
+
+- 必要なら `TRAQ_ALLOWED_GROUP_ID` を設定し、特定のtraQグループ所属者だけに制限する。
+- 必要なら管理画面にアクセスログ一覧UIを追加する。
+- アクセスログの保持期間と定期削除方針を決める。
+- 必要なら既存の静的資料をR2へ移行する。
 
 注意:
 
 - traQ ID/password はこのサイトでは絶対に入力させない。
 - OAuth client secret は GitHub に置かず、Cloudflare Secret に置く。
-- 既存の静的 PDF/PPTX が public URL で直接取れないように整理する。
+- traQアクセストークンは永続化せず、本人確認後に破棄する。

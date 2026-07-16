@@ -710,7 +710,7 @@ adminLogoutButton.addEventListener("click", () => {
   resetLectureForm();
   resetMaterialForm();
   setAdminUnlocked(false);
-  setMessage(adminAuthMessage, "ログアウトしました。");
+  setMessage(adminAuthMessage, "管理画面を閉じました。");
 });
 
 updateCourseFormMode();

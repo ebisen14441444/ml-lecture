@@ -46,16 +46,16 @@ function normalizeCourse(payload) {
   return { year, title, description, href, startDate, endDate, totalLectures, visibility };
 }
 
-export async function onRequestGet({ env, request }) {
-  if (!requireRegisterPath(request, env)) {
+export async function onRequestGet({ env, request, data }) {
+  if (!requireRegisterPath(request, env, data?.authSession)) {
     return notFound();
   }
 
   return json({ courses: await listCourses(env.DB, { includePrivate: true }) });
 }
 
-export async function onRequestPost({ env, request }) {
-  if (!requireRegisterPath(request, env)) {
+export async function onRequestPost({ env, request, data }) {
+  if (!requireRegisterPath(request, env, data?.authSession)) {
     return notFound();
   }
 
@@ -102,8 +102,8 @@ export async function onRequestPost({ env, request }) {
   }
 }
 
-export async function onRequestPut({ env, request }) {
-  if (!requireRegisterPath(request, env)) {
+export async function onRequestPut({ env, request, data }) {
+  if (!requireRegisterPath(request, env, data?.authSession)) {
     return notFound();
   }
 

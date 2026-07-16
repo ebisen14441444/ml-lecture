@@ -28,16 +28,16 @@ function normalizeLecture(payload) {
   return { courseId, year, lectureNo, title, lectureDate, note };
 }
 
-export async function onRequestGet({ env, request }) {
-  if (!requireRegisterPath(request, env)) {
+export async function onRequestGet({ env, request, data }) {
+  if (!requireRegisterPath(request, env, data?.authSession)) {
     return notFound();
   }
 
   return json(await listLecturesWithMaterials(env.DB));
 }
 
-export async function onRequestPost({ env, request }) {
-  if (!requireRegisterPath(request, env)) {
+export async function onRequestPost({ env, request, data }) {
+  if (!requireRegisterPath(request, env, data?.authSession)) {
     return notFound();
   }
 
@@ -92,8 +92,8 @@ export async function onRequestPost({ env, request }) {
   }
 }
 
-export async function onRequestPut({ env, request }) {
-  if (!requireRegisterPath(request, env)) {
+export async function onRequestPut({ env, request, data }) {
+  if (!requireRegisterPath(request, env, data?.authSession)) {
     return notFound();
   }
 

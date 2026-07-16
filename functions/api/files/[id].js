@@ -1,7 +1,13 @@
+import { recordAccess } from "../../auth.js";
 import { json, requireRegisterPath } from "../shared.js";
 
-export async function onRequestGet({ env, params, request }) {
-  const material = await env.DB.prepare("SELECT * FROM materials WHERE id = ?")
+export async function onRequestGet({ env, params, request, data, waitUntil }) {
+  const material = await env.DB.prepare(
+    `SELECT m.*, l.course_id
+     FROM materials m
+     LEFT JOIN lectures l ON l.id = m.lecture_id
+     WHERE m.id = ?`
+  )
     .bind(params.id)
     .first();
 
@@ -9,8 +15,37 @@ export async function onRequestGet({ env, params, request }) {
     return json({ error: "Not found" }, 404);
   }
 
-  if (material.visibility === "private" && !requireRegisterPath(request, env)) {
+  if (
+    material.visibility === "private" &&
+    !requireRegisterPath(request, env, data?.authSession)
+  ) {
     return json({ error: "Not found" }, 404);
+  }
+
+  const accessLog = recordAccess(request, env, data?.authSession, {
+    resourceType: "material",
+    resourcePath: `/api/files/${material.id}`,
+    materialId: material.id,
+    courseId: material.course_id || null,
+    lectureId: material.lecture_id || null,
+  }).catch((error) => {
+    console.error("Failed to record material access", error);
+  });
+  if (waitUntil) {
+    waitUntil(accessLog);
+  } else {
+    await accessLog;
+  }
+
+  if (material.external_url) {
+    return new Response(null, {
+      status: 302,
+      headers: {
+        Location: material.external_url,
+        "Cache-Control": "private, no-store",
+        "Referrer-Policy": "strict-origin-when-cross-origin",
+      },
+    });
   }
 
   const object = await env.MATERIALS_BUCKET.get(material.file_key);
@@ -34,7 +69,7 @@ export async function onRequestGet({ env, params, request }) {
 
   headers.set("Content-Type", material.content_type);
   headers.set("Content-Length", String(object.size));
-  headers.set("Cache-Control", "public, max-age=3600");
+  headers.set("Cache-Control", "private, no-store");
   headers.set("X-Content-Type-Options", "nosniff");
   headers.set("Content-Disposition", `${disposition}; filename="${fileName}"`);
   if (isHtml) {
