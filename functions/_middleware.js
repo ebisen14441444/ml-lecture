@@ -1,4 +1,6 @@
 import { authJson, getSession, recordAccess } from "./auth.js";
+import { canAccessArchivePath, normalizedPathname } from "./archive-access.js";
+import { notFound } from "./api/shared.js";
 
 const PUBLIC_PATHS = new Set([
   "/api/auth/login",
@@ -6,10 +8,12 @@ const PUBLIC_PATHS = new Set([
   "/api/auth/logout",
 ]);
 const LOGGED_EXTENSIONS = new Set(["", ".html", ".pdf", ".ppt", ".pptx", ".ipynb", ".json"]);
-
-function isPublicPath(pathname) {
-  return PUBLIC_PATHS.has(pathname) || pathname.startsWith("/assets/");
-}
+const PUBLIC_ASSETS = new Map([
+  ["/assets/site.css", "text/css"],
+  ["/assets/course.js", "javascript"],
+  ["/assets/public-supplements.js", "javascript"],
+  ["/assets/public-ui.js", "javascript"],
+]);
 
 function shouldLogPage(request, pathname) {
   if (request.method !== "GET" || pathname.startsWith("/api/")) {
@@ -38,9 +42,23 @@ function protectedResponse(response) {
 export async function onRequest(context) {
   const { env, request } = context;
   const url = new URL(request.url);
+  const pathname = normalizedPathname(url.pathname);
+  if (pathname === null) return notFound();
 
-  if (isPublicPath(url.pathname)) {
+  if (PUBLIC_PATHS.has(url.pathname)) {
     return context.next();
+  }
+
+  if (pathname === "/assets" || pathname.startsWith("/assets/")) {
+    const expectedType = PUBLIC_ASSETS.get(url.pathname);
+    if (!expectedType || !["GET", "HEAD"].includes(request.method)) return notFound();
+    const response = await context.next();
+    const contentType = (response.headers.get("Content-Type") || "").split(";")[0].trim();
+    const validType = expectedType === "javascript"
+      ? ["application/javascript", "text/javascript"].includes(contentType)
+      : contentType === expectedType;
+    // Pages falls back to index.html for missing files in an SPA deployment.
+    return response.status === 304 || validType ? response : notFound();
   }
 
   if (!env.TRAQ_CLIENT_ID || !env.TRAQ_CLIENT_SECRET) {
@@ -49,7 +67,7 @@ export async function onRequest(context) {
 
   const session = await getSession(request, env);
   if (!session) {
-    if (url.pathname.startsWith("/api/")) {
+    if (pathname.startsWith("/api/")) {
       return authJson({ error: "Authentication required" }, 401);
     }
 
@@ -67,7 +85,11 @@ export async function onRequest(context) {
   }
 
   context.data.authSession = session;
-  if (shouldLogPage(request, url.pathname)) {
+  if (pathname === "/years" || pathname.startsWith("/years/")) {
+    const allowed = await canAccessArchivePath({ env, request, pathname, session });
+    if (!allowed) return notFound();
+  }
+  if (shouldLogPage(request, pathname)) {
     context.waitUntil(
       recordAccess(request, env, session).catch((error) => {
         console.error("Failed to record access", error);

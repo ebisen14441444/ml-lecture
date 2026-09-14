@@ -1,5 +1,8 @@
+import { fetchPublicJson, courseLabels, showNotice, showLoadError } from "./public-ui.js";
+
 const dynamicSupplementList = document.querySelector("#dynamic-supplements");
 const dynamicCourseList = document.querySelector("#dynamic-courses");
+const supplementStatus = document.querySelector("#supplement-status");
 
 function createSupplementCard(material) {
   const card = document.createElement("a");
@@ -41,14 +44,23 @@ async function loadPublicSupplements() {
     return;
   }
 
-  const response = await fetch("/api/public/supplements");
-  if (!response.ok) {
-    return;
-  }
-
-  const materials = await response.json();
-  for (const material of materials) {
-    dynamicSupplementList.append(createSupplementCard(material));
+  dynamicSupplementList.querySelectorAll("[data-dynamic]").forEach((card) => card.remove());
+  showNotice(supplementStatus, "追加の補足資料を読み込んでいます。");
+  supplementStatus.setAttribute("aria-busy", "true");
+  try {
+    const materials = await fetchPublicJson("/api/public/supplements");
+    if (!Array.isArray(materials)) throw new Error("Invalid materials");
+    const cards = materials.map((material) => {
+      const card = createSupplementCard(material);
+      card.dataset.dynamic = "true";
+      return card;
+    });
+    dynamicSupplementList.append(...cards);
+    supplementStatus.replaceChildren();
+  } catch (error) {
+    showLoadError(supplementStatus, error, loadPublicSupplements);
+  } finally {
+    supplementStatus.setAttribute("aria-busy", "false");
   }
 }
 
@@ -76,13 +88,7 @@ function createCourseCard(course) {
 
   const meta = document.createElement("span");
   meta.className = "card-meta";
-  for (const label of [
-    course.year,
-    course.startDate && course.endDate ? `${course.startDate} - ${course.endDate}` : "",
-    course.totalLectures ? `全${course.totalLectures}回` : "",
-    `${course.lectureCount} lectures`,
-    `${course.materialCount} materials`,
-  ]) {
+  for (const label of [course.year, ...courseLabels(course)]) {
     if (!label) {
       continue;
     }
@@ -101,19 +107,20 @@ async function loadPublicCourses() {
     return;
   }
 
-  const response = await fetch("/api/public/courses");
-  if (!response.ok) {
-    return;
-  }
-
-  const courses = await response.json();
-  if (courses.length === 0) {
-    return;
-  }
-
-  dynamicCourseList.replaceChildren();
-  for (const course of courses) {
-    dynamicCourseList.append(createCourseCard(course));
+  showNotice(dynamicCourseList, "講習会を読み込んでいます。");
+  dynamicCourseList.setAttribute("aria-busy", "true");
+  try {
+    const courses = await fetchPublicJson("/api/public/courses");
+    if (!Array.isArray(courses)) throw new Error("Invalid courses");
+    if (courses.length === 0) {
+      showNotice(dynamicCourseList, "現在公開されている講習会はありません。");
+      return;
+    }
+    dynamicCourseList.replaceChildren(...courses.map(createCourseCard));
+  } catch (error) {
+    showLoadError(dynamicCourseList, error, loadPublicCourses);
+  } finally {
+    dynamicCourseList.setAttribute("aria-busy", "false");
   }
 }
 

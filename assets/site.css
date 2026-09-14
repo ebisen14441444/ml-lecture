@@ -19,6 +19,20 @@
   box-sizing: border-box;
 }
 
+[hidden] {
+  display: none !important;
+}
+
+:focus-visible {
+  outline: 3px solid var(--brand);
+  outline-offset: 4px;
+}
+
+button:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
 html {
   scroll-behavior: smooth;
 }
@@ -126,6 +140,7 @@ h1 {
   color: var(--brand-dark);
   line-height: 1.04;
   letter-spacing: 0;
+  overflow-wrap: anywhere;
 }
 
 h1::after {
@@ -267,6 +282,8 @@ h2 {
   padding: 20px;
   text-decoration: none;
   color: inherit;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .year-card:hover,
@@ -326,6 +343,39 @@ h2 {
 .notice {
   padding: 18px 20px;
   background: linear-gradient(180deg, #ffffff 0%, #f0f9ff 100%);
+}
+
+.notice-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-top: 12px;
+}
+
+.notice-actions a {
+  display: inline-flex;
+  align-items: center;
+}
+
+.notice-actions .primary-button {
+  text-decoration: none;
+}
+
+#supplement-status:not(:empty) {
+  margin-bottom: 16px;
+}
+
+.resource-row > div,
+.lecture-card,
+.course-lecture-group,
+.register-form {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.resource-actions {
+  flex-shrink: 0;
 }
 
 .notice h3 {
@@ -744,5 +794,11 @@ h2 {
   .course-lecture-group-header {
     align-items: flex-start;
     flex-direction: column;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
   }
 }

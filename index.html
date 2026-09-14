@@ -42,6 +42,7 @@
         <h2>事前準備・補足資料</h2>
         <p class="section-note">初回参加前や演習中に参照しやすいよう、よく使う資料をまとめています。</p>
       </div>
+      <div id="supplement-status" role="status" aria-live="polite"></div>
       <div class="scroll-row" id="dynamic-supplements">
         <a class="material-card" href="years/2024/supplement/colab.html">
           <span class="card-kicker">Setup</span>
@@ -69,37 +70,10 @@
         <h2>講習会別資料</h2>
         <p class="section-note">各講習会のページから、全体スライド、各回PDF、補足資料にアクセスできます。</p>
       </div>
-      <div class="scroll-row" id="dynamic-courses">
-        <a class="year-card" href="/course?id=course-2026-python-basics">
-          <span class="card-kicker">Course</span>
-          <h3 class="card-title">Python基礎講習会</h3>
-          <p class="card-text">Python基礎講習会の講義資料を掲載します。</p>
-          <span class="card-meta">
-            <span class="pill">2026</span>
-            <span class="pill">1 lectures</span>
-            <span class="pill">0 materials</span>
-          </span>
-        </a>
-        <a class="year-card" href="years/2025/">
-          <span class="card-kicker">Archive</span>
-          <h3 class="card-title">2025機械学習講習会</h3>
-          <p class="card-text">2025年度の講義スライドと演習用Notebookを掲載しています。</p>
-          <span class="card-meta">
-            <span class="pill">PDF</span>
-            <span class="pill">Notebook</span>
-          </span>
-        </a>
-        <a class="year-card" href="years/2024/">
-          <span class="card-kicker">Archive</span>
-          <h3 class="card-title">2024機械学習講習会</h3>
-          <p class="card-text">学習、勾配降下法、自動微分、ニューラルネットワーク、PyTorch実装、応用までの全7回です。</p>
-          <span class="card-meta">
-            <span class="pill">PDF</span>
-            <span class="pill">Marp</span>
-            <span class="pill">Supplement</span>
-          </span>
-        </a>
+      <div class="scroll-row" id="dynamic-courses" role="status" aria-live="polite">
+        <div class="notice">講習会を読み込んでいます。</div>
       </div>
+      <noscript><p class="notice">講習会一覧を表示するにはJavaScriptを有効にしてください。</p></noscript>
     </section>
   </main>
 
@@ -108,6 +82,6 @@
       <p>Materials are provided under the license included in this repository.</p>
     </div>
   </footer>
-  <script src="assets/public-supplements.js?v=20260610-admin-courses"></script>
+  <script type="module" src="assets/public-supplements.js?v=20260914-site-fixes"></script>
 </body>
 </html>

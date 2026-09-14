@@ -1,11 +1,22 @@
 import { recordAccess } from "../../auth.js";
+import { normalizeSiteLink } from "../../site-links.js";
 import { json, requireRegisterPath } from "../shared.js";
 
+function contentDisposition(disposition, fileName) {
+  const fallback = fileName.replace(/[^\x20-\x7e]|["\\]/g, "_");
+  const encoded = encodeURIComponent(fileName).replace(/[!'()*]/g, (character) =>
+    `%${character.charCodeAt(0).toString(16).toUpperCase()}`
+  );
+  return `${disposition}; filename="${fallback}"; filename*=UTF-8''${encoded}`;
+}
+
 export async function onRequestGet({ env, params, request, data, waitUntil }) {
+  const resolveExternalUrl = new URL(request.url).searchParams.get("resolve") === "1";
   const material = await env.DB.prepare(
-    `SELECT m.*, l.course_id
+    `SELECT m.*, l.course_id, c.visibility AS course_visibility
      FROM materials m
      LEFT JOIN lectures l ON l.id = m.lecture_id
+     LEFT JOIN courses c ON c.id = l.course_id
      WHERE m.id = ?`
   )
     .bind(params.id)
@@ -16,7 +27,7 @@ export async function onRequestGet({ env, params, request, data, waitUntil }) {
   }
 
   if (
-    material.visibility === "private" &&
+    (resolveExternalUrl || material.visibility === "private" || material.course_visibility === "private") &&
     !requireRegisterPath(request, env, data?.authSession)
   ) {
     return json({ error: "Not found" }, 404);
@@ -38,10 +49,14 @@ export async function onRequestGet({ env, params, request, data, waitUntil }) {
   }
 
   if (material.external_url) {
+    const externalUrl = normalizeSiteLink(material.external_url);
+    if (resolveExternalUrl) {
+      return json({ externalUrl });
+    }
     return new Response(null, {
       status: 302,
       headers: {
-        Location: material.external_url,
+        Location: externalUrl,
         "Cache-Control": "private, no-store",
         "Referrer-Policy": "strict-origin-when-cross-origin",
       },
@@ -71,7 +86,7 @@ export async function onRequestGet({ env, params, request, data, waitUntil }) {
   headers.set("Content-Length", String(object.size));
   headers.set("Cache-Control", "private, no-store");
   headers.set("X-Content-Type-Options", "nosniff");
-  headers.set("Content-Disposition", `${disposition}; filename="${fileName}"`);
+  headers.set("Content-Disposition", contentDisposition(disposition, fileName));
   if (isHtml) {
     headers.set("Content-Security-Policy", "sandbox");
   }

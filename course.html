@@ -33,9 +33,10 @@
         <h2>講義一覧</h2>
         <p class="section-note" id="course-meta"></p>
       </div>
-      <div class="lecture-list" id="lecture-list">
+      <div class="lecture-list" id="lecture-list" role="status" aria-live="polite">
         <div class="notice">読み込んでいます。</div>
       </div>
+      <noscript><p class="notice">講義と資料を表示するにはJavaScriptを有効にしてください。<a href="./">トップに戻る</a></p></noscript>
     </section>
   </main>
 
@@ -44,6 +45,6 @@
       <p>Materials are provided under the license included in this repository.</p>
     </div>
   </footer>
-  <script src="assets/course.js?v=20260610-course-detail"></script>
+  <script type="module" src="assets/course.js?v=20260914-site-fixes"></script>
 </body>
 </html>

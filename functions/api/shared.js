@@ -1,3 +1,5 @@
+import { normalizeSiteLink } from "../site-links.js";
+
 export const REGISTER_PATH = "register-6f2a9c";
 export const SUPPLEMENT_LECTURE_ID = "supplement-materials";
 
@@ -57,7 +59,7 @@ export function toCourse(row) {
     year: row.year,
     title: row.title,
     description: row.description || "",
-    href: row.href || "",
+    href: normalizeSiteLink(row.href),
     startDate: row.start_date || "",
     endDate: row.end_date || "",
     totalLectures: row.total_lectures || 0,
@@ -70,7 +72,7 @@ export function toCourse(row) {
 }
 
 export function toMaterial(row) {
-  const externalUrl = row.external_url || "";
+  const externalUrl = normalizeSiteLink(row.external_url);
 
   return {
     id: row.id,
@@ -79,7 +81,7 @@ export function toMaterial(row) {
     materialType: row.material_type,
     visibility: row.visibility,
     note: row.note || "",
-    fileName: row.file_name,
+    fileName: row.external_url && row.file_name === row.external_url ? externalUrl : row.file_name,
     fileSize: row.file_size,
     contentType: row.content_type,
     externalUrl,
@@ -128,12 +130,15 @@ export async function listCourses(db, { includePrivate = false } = {}) {
   const visibilityClause = includePrivate
     ? ""
     : "WHERE c.visibility = 'public'";
+  const materialCount = includePrivate
+    ? "COUNT(DISTINCT m.id)"
+    : "COUNT(DISTINCT CASE WHEN l.lecture_no > 0 AND m.visibility IN ('public', 'unlisted') THEN m.id END)";
   const result = await db
     .prepare(
       `SELECT
          c.*,
          COUNT(DISTINCT CASE WHEN l.lecture_no > 0 THEN l.id END) AS lecture_count,
-         COUNT(DISTINCT m.id) AS material_count
+         ${materialCount} AS material_count
        FROM courses c
        LEFT JOIN lectures l ON l.course_id = c.id
        LEFT JOIN materials m ON m.lecture_id = l.id
@@ -152,11 +157,11 @@ export async function getPublicCourseWithLectures(db, courseId) {
       `SELECT
          c.*,
          COUNT(DISTINCT CASE WHEN l.lecture_no > 0 THEN l.id END) AS lecture_count,
-         COUNT(DISTINCT m.id) AS material_count
+         COUNT(DISTINCT CASE WHEN l.lecture_no > 0 AND m.visibility IN ('public', 'unlisted') THEN m.id END) AS material_count
        FROM courses c
        LEFT JOIN lectures l ON l.course_id = c.id
        LEFT JOIN materials m ON m.lecture_id = l.id
-       WHERE c.id = ? AND c.visibility = 'public'
+       WHERE c.id = ? AND c.visibility IN ('public', 'unlisted')
        GROUP BY c.id`
     )
     .bind(courseId)
