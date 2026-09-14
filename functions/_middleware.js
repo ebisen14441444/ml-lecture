@@ -1,5 +1,6 @@
 import { authJson, getSession, recordAccess } from "./auth.js";
 import { canAccessArchivePath, normalizedPathname } from "./archive-access.js";
+import { serveArchivePdf } from "./archive-files.js";
 import { notFound } from "./api/shared.js";
 
 const PUBLIC_PATHS = new Set([
@@ -88,6 +89,8 @@ export async function onRequest(context) {
   if (pathname === "/years" || pathname.startsWith("/years/")) {
     const allowed = await canAccessArchivePath({ env, request, pathname, session });
     if (!allowed) return notFound();
+    const fileResponse = await serveArchivePdf(context, pathname);
+    if (fileResponse) return protectedResponse(fileResponse);
   }
   if (shouldLogPage(request, pathname)) {
     context.waitUntil(

@@ -13,7 +13,8 @@ async function fixture(t) {
   sqlite.exec(`
     CREATE TABLE courses (id TEXT PRIMARY KEY, year TEXT, href TEXT, visibility TEXT);
     CREATE TABLE lectures (id TEXT PRIMARY KEY, course_id TEXT);
-    CREATE TABLE materials (id TEXT PRIMARY KEY, lecture_id TEXT, external_url TEXT, visibility TEXT);
+    CREATE TABLE materials (id TEXT PRIMARY KEY, lecture_id TEXT, external_url TEXT, visibility TEXT, file_key TEXT, file_name TEXT, file_size INTEGER, content_type TEXT);
+    CREATE TABLE material_paths (path TEXT NOT NULL, material_id TEXT NOT NULL, PRIMARY KEY(path, material_id));
     CREATE TABLE auth_sessions (
       token_hash TEXT PRIMARY KEY, user_id TEXT, username TEXT, display_name TEXT,
       groups_json TEXT, expires_at INTEGER
@@ -29,7 +30,7 @@ async function fixture(t) {
       ('unrelated-course', '2027', '/course?id=unrelated-course', 'public'),
       ('course-2028-ml', '2028', '', 'public');
     INSERT INTO lectures VALUES ('public-lecture', 'course-2024-ml'), ('private-lecture', 'course-2025-ml');
-    INSERT INTO materials VALUES
+    INSERT INTO materials (id, lecture_id, external_url, visibility) VALUES
       ('private-pdf', 'public-lecture', 'https://ml-lecture.pages.dev/years/2024/private.pdf', 'private'),
       ('private-html', 'public-lecture', 'https://ml-lecture.com/years/2024/private.html', 'private'),
       ('private-index', 'public-lecture', '/years/2024/private-directory/index.html', 'private'),
@@ -81,7 +82,7 @@ async function fixture(t) {
     await Promise.all(pending);
     return response;
   }
-  return { sqlite, visit, delivered: () => delivered };
+  return { sqlite, visit, env, delivered: () => delivered };
 }
 
 test("only deployed JS and CSS are accessible before login, never SPA fallbacks", async (t) => {
@@ -147,7 +148,7 @@ test("registered private static files respect old hosts, UTF-8 and Pages HTML al
 
 test("a private index URL with a trailing slash protects every alias of the same page", async (t) => {
   const { sqlite, visit } = await fixture(t);
-  sqlite.exec("INSERT INTO materials VALUES ('private-root', 'public-lecture', '/years/2024/index/', 'private')");
+  sqlite.exec("INSERT INTO materials (id, lecture_id, external_url, visibility) VALUES ('private-root', 'public-lecture', '/years/2024/index/', 'private')");
   for (const path of ["/years/2024", "/years/2024/", "/years/2024/index", "/years/2024/index/", "/years/2024/index.html", "/years/2024/index.html/"]) {
     assert.equal((await visit(path)).status, 404, path);
     assert.equal((await visit(path, { admin: true })).status, 200, path);
@@ -195,4 +196,61 @@ test("a visibility change takes effect on the next request without an authorizat
   assert.equal((await visit("/years/2024/slides.pdf")).status, 200);
   sqlite.exec("UPDATE courses SET visibility = 'private' WHERE id = 'course-2024-ml'");
   assert.equal((await visit("/years/2024/slides.pdf")).status, 404);
+});
+
+function mapPdf(sqlite, env, id = "migrated", path = "/years/2024/migrated.pdf") {
+  sqlite.prepare(`INSERT INTO materials
+    (id, lecture_id, external_url, visibility, file_key, file_name, file_size, content_type)
+    VALUES (?, 'public-lecture', '', 'public', ?, '移行資料.pdf', 9, 'application/pdf')`)
+    .run(id, `materials/archive/${id}.pdf`);
+  sqlite.prepare("INSERT INTO material_paths VALUES (?, ?)").run(path, id);
+  env.MATERIALS_BUCKET = {
+    async get(key) { return { size: 9, body: `R2 PDF ${id}`, httpEtag: '"test"' }; },
+    async head(key) { return { size: 9, httpEtag: '"test"' }; },
+  };
+}
+
+test("migrated old PDF URLs serve the R2 stream instead of the static asset", async (t) => {
+  const { sqlite, visit, env, delivered } = await fixture(t);
+  mapPdf(sqlite, env);
+  const response = await visit("/years/2024/migrated.pdf?download=1");
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("Content-Type"), "application/pdf");
+  assert.equal(response.headers.get("Cache-Control"), "private, no-store");
+  assert.equal(await response.text(), "R2 PDF migrated");
+  assert.equal(delivered(), 0);
+  assert.equal(sqlite.prepare("SELECT material_id FROM access_logs").get().material_id, "migrated");
+  assert.equal((await visit("/years/2024/migrated.pdf", { loggedIn: false })).status, 302);
+});
+
+test("R2 aliases enforce current material and parent visibility after external URL removal", async (t) => {
+  const { sqlite, visit, env, delivered } = await fixture(t);
+  mapPdf(sqlite, env);
+  sqlite.exec("UPDATE materials SET visibility = 'private' WHERE id = 'migrated'");
+  assert.equal((await visit("/years/2024/migrated.pdf")).status, 404);
+  assert.equal((await visit("/years/2024/migrated.pdf", { admin: true })).status, 200);
+  sqlite.exec("UPDATE materials SET visibility = 'public', lecture_id = 'private-lecture' WHERE id = 'migrated'");
+  assert.equal((await visit("/years/2024/migrated.pdf")).status, 404);
+  assert.equal((await visit("/years/2024/migrated.pdf", { admin: true })).status, 200);
+  assert.equal(delivered(), 0);
+});
+
+test("deleted or missing R2 files cannot resurrect a static PDF", async (t) => {
+  const { sqlite, visit, env, delivered } = await fixture(t);
+  mapPdf(sqlite, env);
+  env.MATERIALS_BUCKET.get = async () => null;
+  assert.equal((await visit("/years/2024/migrated.pdf")).status, 404);
+  sqlite.exec("DELETE FROM materials WHERE id = 'migrated'");
+  assert.equal((await visit("/years/2024/migrated.pdf")).status, 404);
+  assert.equal((await visit("/years/2024/migrated.pdf/extra")).status, 404);
+  assert.equal(delivered(), 0);
+});
+
+test("when several materials share an old path, private visibility wins", async (t) => {
+  const { sqlite, visit, env } = await fixture(t);
+  mapPdf(sqlite, env, "first");
+  mapPdf(sqlite, env, "second");
+  sqlite.exec("UPDATE materials SET visibility = 'private' WHERE id = 'second'");
+  assert.equal((await visit("/years/2024/migrated.pdf")).status, 404);
+  assert.equal((await visit("/years/2024/migrated.pdf", { admin: true })).status, 200);
 });
