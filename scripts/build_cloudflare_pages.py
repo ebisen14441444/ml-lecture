@@ -42,6 +42,11 @@ def ignore_public_artifacts(directory: str, names: list[str]) -> set[str]:
 
     for name in names:
         path = Path(directory) / name
+        # PDFs are served from the private R2 bucket through authenticated
+        # material records. Never leave a second copy in Pages static assets.
+        if path.is_file() and path.suffix.lower() == ".pdf":
+            ignored.add(name)
+            continue
         if path.is_file() and path.stat().st_size > MAX_PUBLIC_FILE_SIZE:
             ignored.add(name)
 

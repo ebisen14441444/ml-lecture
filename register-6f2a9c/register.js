@@ -110,7 +110,12 @@ function formatCoursePeriod(course) {
   return "";
 }
 
+function isArchiveLecture(lecture) {
+  return lecture.id !== SUPPLEMENT_LECTURE_ID && lecture.lectureNo === 0 && Boolean(lecture.courseId);
+}
+
 function formatLectureLabel(lecture) {
+  if (isArchiveLecture(lecture)) return `${lecture.year}年度 アーカイブ資料`;
   const title = lecture.title ? ` ${lecture.title}` : "";
   return `${lecture.year}年度 第${lecture.lectureNo}回${title}`;
 }
@@ -134,6 +139,7 @@ function formatLectureNo(lectureNo) {
 function formatMaterialLectureOption(lecture) {
   const course = courses.find((item) => item.id === lecture.courseId);
   const courseTitle = course?.title || `${lecture.year}年度講習会`;
+  if (isArchiveLecture(lecture)) return `${courseTitle} アーカイブ資料`;
   const title = lecture.title ? ` ${lecture.title}` : "";
   return `${courseTitle} ${formatLectureNo(lecture.lectureNo)}${title}`;
 }
@@ -183,7 +189,7 @@ function renderLectureOptions() {
 
   const placeholder = document.createElement("option");
   placeholder.value = "";
-  placeholder.textContent = "講義を選択";
+  placeholder.textContent = "講義・アーカイブを選択";
   lectureSelect.append(placeholder);
 
   for (const lecture of lectures) {
@@ -436,7 +442,17 @@ function createLectureCard(lecture) {
     date.textContent = lecture.lectureDate;
     actions.append(date);
   }
-  actions.append(createEditButton("編集", () => editLecture(lecture)));
+  if (isArchiveLecture(lecture)) {
+    actions.append(createEditButton("資料を追加", () => {
+      resetMaterialForm();
+      targetTypeSelect.value = "lecture";
+      lectureSelect.value = lecture.id;
+      updateTargetTypeMode();
+      scrollToForm(materialForm);
+    }));
+  } else {
+    actions.append(createEditButton("編集", () => editLecture(lecture)));
+  }
   header.append(actions);
 
   section.append(header);
@@ -559,7 +575,8 @@ function renderLectures() {
     const meta = document.createElement("span");
     meta.className = "pill";
     const courseLectures = lecturesByCourse.get(course.id) || [];
-    meta.textContent = `${courseLectures.length}講義`;
+    const regularLectureCount = courseLectures.filter((lecture) => !isArchiveLecture(lecture)).length;
+    meta.textContent = `${regularLectureCount}講義${courseLectures.some(isArchiveLecture) ? " / アーカイブ資料" : ""}`;
     header.append(meta);
     group.append(header);
 

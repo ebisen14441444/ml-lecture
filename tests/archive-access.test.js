@@ -39,6 +39,25 @@ async function fixture(t) {
       ('foreign-private', 'public-lecture', 'https://other.example/years/2024/foreign.pdf', 'private'),
       ('private-course-alias', 'private-lecture', '/years/2024/owned-by-private.pdf', 'public');
   `);
+  sqlite.exec(`
+    INSERT INTO materials (id, lecture_id, external_url, visibility) VALUES
+      ('archive-slides', 'public-lecture', '', 'public'),
+      ('archive-private-course', 'private-lecture', '', 'public'),
+      ('archive-foreign-path', 'public-lecture', '', 'public');
+  `);
+  for (const [path, id] of [
+    ["/years/2024/slides.pdf", "archive-slides"],
+    ["/years/2024/private.pdf", "private-pdf"],
+    ["/years/2024/非公開.pdf", "private-japanese"],
+    ["/years/2024/unlisted.pdf", "unlisted-pdf"],
+    ["/years/2024/owned-by-private.pdf", "private-course-alias"],
+    ["/years/2024/foreign.pdf", "archive-foreign-path"],
+    ["/years/2025/document/slides.pdf", "archive-private-course"],
+  ]) {
+    sqlite.prepare("INSERT INTO material_paths VALUES (?, ?)").run(path, id);
+    sqlite.prepare("UPDATE materials SET external_url = '', file_key = ?, file_name = 'lecture.pdf', file_size = 15, content_type = 'application/pdf' WHERE id = ?")
+      .run(`materials/${id}.pdf`, id);
+  }
   const token = "local-archive-test-session";
   sqlite.prepare("INSERT INTO auth_sessions VALUES (?, 'user', 'user', 'User', '[]', ?)")
     .run(await sha256Base64Url(token), Math.floor(Date.now() / 1000) + 3600);
@@ -59,6 +78,10 @@ async function fixture(t) {
     TRAQ_CLIENT_ID: "test-client",
     TRAQ_CLIENT_SECRET: "test-secret",
     ADMIN_TOKEN: "test-admin-token",
+    MATERIALS_BUCKET: {
+      async get() { return { body: "protected asset", size: 15 }; },
+      async head() { return { size: 15 }; },
+    },
   };
   let delivered = 0;
   async function visit(path, { loggedIn = true, admin = false, method = "GET", contentType = "text/html", body = "protected asset", status = 200 } = {}) {
@@ -253,4 +276,14 @@ test("when several materials share an old path, private visibility wins", async 
   sqlite.exec("UPDATE materials SET visibility = 'private' WHERE id = 'second'");
   assert.equal((await visit("/years/2024/migrated.pdf")).status, 404);
   assert.equal((await visit("/years/2024/migrated.pdf", { admin: true })).status, 200);
+});
+
+
+test("unregistered PDF paths return 404 instead of a Pages fallback", async (t) => {
+  const { visit, delivered } = await fixture(t);
+  for (const path of ["/years/2024/not-registered.pdf", "/years/2024/not-registered.PDF", "/years/2024/slides.pdf/"]) {
+    assert.equal((await visit(path)).status, 404);
+    assert.equal((await visit(path, { admin: true })).status, 404);
+  }
+  assert.equal(delivered(), 0);
 });

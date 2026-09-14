@@ -16,14 +16,15 @@ Cloudflare Pages の `ml-lecture-site` で公開しています。
 ### 公開範囲と直接URL
 
 - `public` はログイン済み利用者の一覧に表示します。`unlisted` は講習会一覧に表示せず、ログイン後に直接URLで閲覧できます。`private` は管理トークンも必要です。
-- 資料には所属する講習会の非公開設定も適用します。`years/<年度>/` の静的ファイルにも同じ判定を通します。
+- 資料には所属する講習会の非公開設定も適用します。`years/<年度>/` のファイルにも同じ判定を通します。
+- PDF本体は非公開のR2 `ml-lecture-materials` に保存します。DBの `materials` が公開範囲・保存キーを管理し、`material_paths` が過去のPDF URLを対応付けます。旧URLも `/api/files/<id>` と同じ配信処理を通り、未登録・削除済みのPDFは404になります。
 - 静的アーカイブと講習会の対応は、講習会のリンク先 `/years/<年度>/`（またはその `index.html`）、既存の `course-<年度>-ml` IDで指定します。対応する講習会がない年度は閲覧できません。年度の数字が同じだけでは対応付けません。
 - 管理トークンはページを離れると破棄します。管理画面を再度開いた場合は入力し直してください。
 - 旧Pagesドメインの登録済みリンクは、APIから返す際に `ml-lecture.com` へ統一します。外部サービスの公開範囲は、そのサービス側で管理してください。
 
 ### 本番反映
 
-本番は非公開リポジトリ `ebisen14441444/ml-lecture-site` の `main` とCloudflare Pages `ml-lecture-site` です。`npm run deploy` もこのプロジェクトの本番を明示して配布します。公開リポジトリ `ml-lecture` には管理用コード・情報をpushしないでください。
+本番は非公開リポジトリ `ebisen14441444/ml-lecture-site` の `main` とCloudflare Pages `ml-lecture-site` です。CloudflareのGitHub連携が有効で、`main` へのpushで `npm run build` → `dist/` の自動デプロイが走ります。このチェックアウトでは `git push private HEAD:main` が本番へのpushです。`npm run deploy` は手動配布用です。公開リポジトリ `ml-lecture` には管理用コード・情報をpushしないでください。
 
 GitHub Actionsはテストとビルドのみを実行します。リポジトリ全体をGitHub Pagesへ配布すると認証を通らない別サイトを作ってしまうため、GitHub Pagesへの配布は行いません。
 
@@ -48,19 +49,13 @@ GitHub Actionsはテストとビルドのみを実行します。リポジトリ
         └── index.html
 ```
 
-## 年度別資料の追加
+## 資料の追加と過去PDFの保管
 
-新しい年度の資料は `years/<年度>/` に追加します。
+PDFなどの配布資料は管理画面で講義を選んでアップロードします。R2への保存とDBへの登録が行われ、Gitへのpushは不要です。過去のPDFは管理画面の各年度の「アーカイブ資料」で管理します。
 
-例:
+`years/` に残したPDFは元資料の保管用です。PagesのビルドではPDFを除外するため、このファイルを編集・追加してpushするだけでは配信内容は変わりません。HTML・CSS・画像などのサイト変更は通常どおりGitの自動デプロイで反映します。
 
-```text
-years/2025/slides.pdf
-years/2025/ch01/lecture.pdf
-years/2025/ch02/lecture.pdf
-```
-
-年度ページのリンクを更新すると、トップページから辿れるようになります。
+過去PDFの移行は `scripts/migrate_archive_pdfs.py` を使います。既定は読み取り専用の計画出力で、明示した実行オプションだけがR2とDBを変更します。R2へコピーしてSHA-256の一致を確認した後、DBの参照を一括で切り替えます。移行前の資料メタデータはローカルへ保存し、同時更新を検知した場合はDBを切り替えません。既存のseed SQLは再実行しないでください。
 
 ## 資料追加時の注意
 

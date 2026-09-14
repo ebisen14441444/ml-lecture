@@ -104,7 +104,8 @@ export async function listLecturesWithMaterials(db) {
 
   const supplementalMaterials = [];
   const lectures = lecturesResult.results
-    .filter((row) => row.id !== SUPPLEMENT_LECTURE_ID && row.lecture_no > 0)
+    .filter((row) => row.id !== SUPPLEMENT_LECTURE_ID &&
+      (row.lecture_no > 0 || (row.lecture_no === 0 && row.course_id)))
     .map((row) => ({
       ...toLecture(row),
       materials: [],

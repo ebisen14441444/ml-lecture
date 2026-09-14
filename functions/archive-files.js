@@ -16,9 +16,9 @@ export async function serveArchivePdf(context, pathname) {
      ORDER BY p.material_id`
   ).bind(pathname).all();
 
-  // During the staged migration, only paths never mapped to R2 may still use
-  // their authenticated static copy. Remove this fallback after cutover.
-  if (mapped.length === 0) return null;
+  // Every old PDF is served from R2. Unknown or deleted paths must not fall
+  // through to a static copy or Pages' HTML fallback.
+  if (mapped.length === 0) return notFound();
   const materials = mapped.filter((material) => material.id);
   if (materials.length === 0) return notFound();
   const restricted = materials.some((material) =>

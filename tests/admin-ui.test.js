@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
+import { listLecturesWithMaterials } from "../functions/api/shared.js";
 
 const source = readFileSync(new URL("../register-6f2a9c/register.js", import.meta.url), "utf8");
 
@@ -85,6 +86,96 @@ function setup(fetch, storedToken = "") {
 const json = (value, status = 200) => new Response(JSON.stringify(value), { status, headers: { "Content-Type": "application/json" } });
 const course = { id: "course-new", year: "2026", title: "New course", visibility: "public" };
 const submit = (form) => form.listeners.submit({ preventDefault() {} });
+const descendants = (element) => [element, ...element.children.flatMap(descendants)];
+
+test("admin lecture listing includes course archives with their PDFs and keeps supplements separate", async () => {
+  const lectureRows = [
+    { id: "normal", course_id: course.id, year: "2026", lecture_no: 1 },
+    { id: "archive", course_id: course.id, year: "2026", lecture_no: 0 },
+    { id: "unassigned-zero", course_id: null, year: "2026", lecture_no: 0 },
+    { id: "invalid-negative", course_id: course.id, year: "2026", lecture_no: -1 },
+    { id: "supplement-materials", course_id: course.id, year: "2026", lecture_no: 0 },
+  ];
+  const materialRows = lectureRows.map((lecture) => ({
+    id: `${lecture.id}-pdf`, lecture_id: lecture.id, material_type: "pdf", visibility: "private",
+  }));
+  const DB = {
+    prepare(sql) {
+      assert.match(sql, /^SELECT \* FROM (lectures|materials) ORDER BY /);
+      return { async all() { return { results: sql.includes("FROM lectures") ? lectureRows : materialRows }; } };
+    },
+  };
+  const result = await listLecturesWithMaterials(DB);
+  assert.deepEqual(result.lectures.map((lecture) => lecture.id), ["normal", "archive"]);
+  assert.deepEqual(result.lectures[1].materials.map((material) => [material.id, material.visibility]), [["archive-pdf", "private"]]);
+  assert.deepEqual(result.supplementalMaterials.map((material) => material.id), ["supplement-materials-pdf"]);
+});
+
+test("archive cards offer material registration without editing a lecture numbered zero", async () => {
+  const archive = { id: "archive", courseId: course.id, year: "2026", lectureNo: 0, materials: [] };
+  const normal = { id: "normal", courseId: course.id, year: "2026", lectureNo: 1, materials: [] };
+  const ui = setup(async (url) => json(url === "/api/courses"
+    ? { courses: [course] }
+    : { lectures: [archive, normal], supplementalMaterials: [] }));
+  await vm.runInContext("loadData()", ui.context);
+  const nodes = descendants(ui.get("registered-lectures"));
+  assert.ok(nodes.some((node) => node.textContent === "2026年度 アーカイブ資料"));
+  assert.ok(nodes.some((node) => node.textContent === "1講義 / アーカイブ資料"));
+  assert.ok(nodes.every((node) => !/第0回/.test(node.textContent || "")));
+  const cards = nodes.filter((node) => node.className === "lecture-card");
+  assert.deepEqual(descendants(cards[0]).filter((node) => node.tagName === "button").map((node) => node.textContent), ["資料を追加"]);
+  assert.deepEqual(descendants(cards[1]).filter((node) => node.tagName === "button").map((node) => node.textContent), ["編集"]);
+  const option = ui.get("lecture-select").options.find((item) => item.value === archive.id);
+  assert.equal(option.textContent, "New course アーカイブ資料");
+
+  vm.runInContext('editMaterial({ id: "old-file", materialType: "pdf" }, "supplement")', ui.context);
+  nodes.find((node) => node.textContent === "資料を追加").listeners.click();
+  assert.equal(ui.materialForm.elements.id.value, "");
+  assert.equal(ui.get("target-type-select").value, "lecture");
+  assert.equal(ui.get("lecture-select").value, archive.id);
+  assert.equal(ui.get("lecture-select").disabled, false);
+  assert.equal(ui.get("material-lecture-field").hidden, false);
+  assert.equal(ui.get("material-delete-button").hidden, true);
+  assert.equal(ui.lectureForm.elements.id.value, "");
+});
+
+test("archive PDF visibility edits and deletion retain the existing material API contract", async () => {
+  const material = { id: "archive-pdf", lectureId: "archive", title: "Past PDF", materialType: "pdf", visibility: "private", fileName: "slides.pdf", fileSize: 20 };
+  const archive = { id: "archive", courseId: course.id, year: "2026", lectureNo: 0, materials: [material] };
+  const writes = [];
+  const ui = setup(async (url, options = {}) => {
+    if (options.method) {
+      const payload = JSON.parse(options.body);
+      writes.push({ url, method: options.method, payload });
+      if (options.method === "PUT") material.visibility = payload.visibility;
+      if (options.method === "DELETE") archive.materials = [];
+    }
+    return json(url === "/api/courses"
+      ? { courses: [course] }
+      : { lectures: [archive], supplementalMaterials: [] });
+  });
+  await vm.runInContext("loadData()", ui.context);
+  const edit = () => descendants(ui.get("registered-lectures"))
+    .find((node) => node.tagName === "button" && node.textContent === "編集").listeners.click();
+  edit();
+  assert.equal(ui.get("lecture-select").value, archive.id);
+  assert.equal(ui.materialForm.elements.visibility.value, "private");
+  assert.equal(ui.get("material-delete-button").hidden, false);
+  ui.materialForm.elements.visibility.value = "unlisted";
+  await submit(ui.materialForm);
+  assert.equal(writes[0].url, "/api/materials");
+  assert.equal(writes[0].method, "PUT");
+  assert.equal(writes[0].payload.id, material.id);
+  assert.equal(writes[0].payload.lectureId, archive.id);
+  assert.equal(writes[0].payload.targetType, "lecture");
+  assert.equal(writes[0].payload.visibility, "unlisted");
+
+  edit();
+  await ui.get("material-delete-button").listeners.click();
+  assert.deepEqual(writes[1], { url: "/api/materials", method: "DELETE", payload: { id: material.id } });
+  assert.ok(descendants(ui.get("registered-lectures")).some((node) => node.textContent === "資料はまだ登録されていません。"));
+  assert.ok(descendants(ui.get("registered-lectures")).some((node) => node.textContent === "資料を追加"));
+});
 
 test("admin serializes writes and keeps an existing lecture course selection", async () => {
   let resolveSave;
