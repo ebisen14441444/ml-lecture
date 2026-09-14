@@ -3,6 +3,7 @@
 .DS_Store
 /dist/
 /node_modules/
+__pycache__/
 /.wrangler/
 /_worker.bundle
 /trap-course/.venv/
