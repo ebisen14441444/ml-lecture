@@ -10,12 +10,14 @@ const PUBLIC_PATHS = new Set([
 ]);
 const LOGGED_EXTENSIONS = new Set(["", ".html", ".pdf", ".ppt", ".pptx", ".ipynb", ".json"]);
 const PUBLIC_ASSETS = new Map([
-  ["/assets/site.css", "text/css"],
-  ["/assets/home.css", "text/css"],
-  ["/assets/course.js", "javascript"],
-  ["/assets/home-library.js", "javascript"],
-  ["/assets/public-supplements.js", "javascript"],
-  ["/assets/public-ui.js", "javascript"],
+  ["/assets/site.css", ["text/css"]],
+  ["/assets/home.css", ["text/css"]],
+  ["/assets/course.js", ["application/javascript", "text/javascript"]],
+  ["/assets/home-library.js", ["application/javascript", "text/javascript"]],
+  ["/assets/public-supplements.js", ["application/javascript", "text/javascript"]],
+  ["/assets/public-ui.js", ["application/javascript", "text/javascript"]],
+  ["/assets/trap-kaggle.png", ["image/png"]],
+  ["/favicon.ico", ["image/vnd.microsoft.icon", "image/x-icon"]],
 ]);
 
 function shouldLogPage(request, pathname) {
@@ -52,14 +54,12 @@ export async function onRequest(context) {
     return context.next();
   }
 
-  if (pathname === "/assets" || pathname.startsWith("/assets/")) {
-    const expectedType = PUBLIC_ASSETS.get(url.pathname);
-    if (!expectedType || !["GET", "HEAD"].includes(request.method)) return notFound();
+  if (pathname === "/assets" || pathname.startsWith("/assets/") || pathname === "/favicon.ico") {
+    const expectedTypes = PUBLIC_ASSETS.get(url.pathname);
+    if (!expectedTypes || !["GET", "HEAD"].includes(request.method)) return notFound();
     const response = await context.next();
     const contentType = (response.headers.get("Content-Type") || "").split(";")[0].trim();
-    const validType = expectedType === "javascript"
-      ? ["application/javascript", "text/javascript"].includes(contentType)
-      : contentType === expectedType;
+    const validType = expectedTypes.includes(contentType);
     // Pages falls back to index.html for missing files in an SPA deployment.
     return response.status === 304 || validType ? response : notFound();
   }

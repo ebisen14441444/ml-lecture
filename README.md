@@ -2,6 +2,8 @@
 
 traP 内向けに機械学習イベントの資料を提供するポータルサイトです。
 
+サイトアイコンはtraQの [`traPkaggle` スタンプ](https://q.trap.jp/api/v3/stamps/1db60ebd-d191-4642-9fb8-8e8d7f239b34/image)を使います。元のPNGを `assets/trap-kaggle.png` に保存し、`favicon.ico` にも同じPNGを格納しています。
+
 ## ポータル
 
 Cloudflare Pages の `ml-lecture-site` で公開しています。

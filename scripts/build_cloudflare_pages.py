@@ -11,6 +11,7 @@ DIST = ROOT / "dist"
 PUBLIC_FILES = (
     "index.html",
     "course.html",
+    "favicon.ico",
     "LICENSE",
     "SECURITY.md",
     "assets/course.js",
@@ -19,6 +20,7 @@ PUBLIC_FILES = (
     "assets/public-ui.js",
     "assets/site.css",
     "assets/public-supplements.js",
+    "assets/trap-kaggle.png",
 )
 
 PUBLIC_DIRS = (

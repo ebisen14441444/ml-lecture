@@ -147,6 +147,48 @@ test("protected pages, archives and APIs still require a traQ session", async (t
   assert.equal(delivered(), 0);
 });
 
+test("only the explicit favicon PNG and ICO paths are public with matching image types", async (t) => {
+  const { visit, delivered } = await fixture(t);
+  for (const [path, contentType] of [
+    ["/assets/trap-kaggle.png?v=20261023-favicon-v1", "image/png"],
+    ["/favicon.ico", "image/vnd.microsoft.icon"],
+    ["/favicon.ico?v=1", "image/x-icon"],
+  ]) {
+    for (const method of ["GET", "HEAD"]) {
+      const response = await visit(path, { loggedIn: false, contentType, method });
+      assert.equal(response.status, 200, `${method} ${path}`);
+      assert.equal(response.headers.get("Content-Type"), contentType);
+    }
+  }
+  assert.equal(delivered(), 6);
+  for (const [path, contentTypes] of [
+    ["/assets/trap-kaggle.png", ["text/html", "image/svg+xml", "image/jpeg", "image/x-icon"]],
+    ["/favicon.ico", ["text/html", "image/svg+xml", "image/png", "application/octet-stream"]],
+  ]) {
+    for (const contentType of contentTypes) {
+      const response = await visit(path, { loggedIn: false, contentType });
+      assert.equal(response.status, 404, `${path} ${contentType}`);
+      assert.doesNotMatch(await response.text(), /protected asset/);
+    }
+    const beforePost = delivered();
+    assert.equal((await visit(path, { loggedIn: false, method: "POST" })).status, 404);
+    assert.equal(delivered(), beforePost);
+  }
+  const beforeRejectedPaths = delivered();
+  for (const path of [
+    "/assets/trap-kaggle%2epng", "/assets/%74rap-kaggle.png", "/favicon%2eico", "/%66avicon.ico",
+    "/assets/trap-kaggle.png.bak", "/assets/trap-kaggle.png/", "/assets/favicon.ico", "/assets/another.png",
+  ]) {
+    assert.equal((await visit(path, { loggedIn: false, contentType: "image/png" })).status, 404, path);
+  }
+  for (const path of ["/favicon.ico.bak", "/favicon.ico/", "/other/favicon.ico"]) {
+    const response = await visit(path, { loggedIn: false, contentType: "image/x-icon" });
+    assert.equal(response.status, 302, path);
+    assert.match(response.headers.get("Location"), /\/api\/auth\/login/);
+  }
+  assert.equal(delivered(), beforeRejectedPaths);
+});
+
 test("public and unlisted archives retain direct pages, image and stylesheet access", async (t) => {
   const { visit } = await fixture(t);
   for (const path of ["/years/2024/", "/years/2024/index.html", "/years/2024/slides.pdf", "/years/2024/ch01/img/image.png", "/years/2024/style.css", "/years/2024/unlisted.pdf", "/years/2026/", "/years/2028/", "/y%65ars/2024/slides.pdf"]) {
