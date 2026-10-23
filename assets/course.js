@@ -1,15 +1,10 @@
-import { PublicRequestError, fetchPublicJson, courseLabels, formatFileSize, showNotice, showLoadError } from "./public-ui.js";
+import { PublicRequestError, fetchPublicJson, courseLabels, formatLectureTitle, formatFileSize, showNotice, showLoadError } from "./public-ui.js";
 
 const titleElement = document.querySelector("#course-title");
 const yearElement = document.querySelector("#course-year");
 const descriptionElement = document.querySelector("#course-description");
 const metaElement = document.querySelector("#course-meta");
 const lectureList = document.querySelector("#lecture-list");
-
-function formatLectureTitle(lecture) {
-  const title = lecture.title ? ` ${lecture.title}` : "";
-  return `第${lecture.lectureNo}回${title}`;
-}
 
 function createMaterialList(materials) {
   const list = document.createElement("ul");
@@ -68,7 +63,7 @@ function createMaterialList(materials) {
   return list;
 }
 
-function createLectureCard(lecture) {
+function createLectureCard(lecture, course) {
   const section = document.createElement("section");
   section.className = "lecture-card";
 
@@ -76,7 +71,7 @@ function createLectureCard(lecture) {
   header.className = "lecture-card-header";
 
   const title = document.createElement("h3");
-  title.textContent = formatLectureTitle(lecture);
+  title.textContent = formatLectureTitle(lecture, course);
   header.append(title);
 
   if (lecture.lectureDate) {
@@ -118,7 +113,7 @@ async function loadCourse() {
   try {
     const { course, lectures } = await fetchPublicJson(`/api/public/course?id=${encodeURIComponent(id)}`);
     if (!course || !Array.isArray(lectures)) throw new Error("Invalid course");
-    const cards = lectures.map(createLectureCard);
+    const cards = lectures.map((lecture) => createLectureCard(lecture, course));
     document.title = `${course.title} | 機械学習講習会`;
     titleElement.textContent = course.title;
     yearElement.textContent = course.year;

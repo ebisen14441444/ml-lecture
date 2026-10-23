@@ -1,3 +1,5 @@
+import { formatLectureTitle } from "../assets/public-ui.js";
+
 const REGISTER_PATH = "register-6f2a9c";
 const SUPPLEMENT_LECTURE_ID = "supplement-materials";
 
@@ -116,32 +118,15 @@ function isArchiveLecture(lecture) {
 
 function formatLectureLabel(lecture) {
   if (isArchiveLecture(lecture)) return `${lecture.year}年度 アーカイブ資料`;
-  const title = lecture.title ? ` ${lecture.title}` : "";
-  return `${lecture.year}年度 第${lecture.lectureNo}回${title}`;
-}
-
-function formatLectureNo(lectureNo) {
-  const labels = {
-    1: "第一回",
-    2: "第二回",
-    3: "第三回",
-    4: "第四回",
-    5: "第五回",
-    6: "第六回",
-    7: "第七回",
-    8: "第八回",
-    9: "第九回",
-    10: "第十回",
-  };
-  return labels[lectureNo] || `第${lectureNo}回`;
+  const course = courses.find((item) => item.id === lecture.courseId);
+  return `${lecture.year}年度 ${formatLectureTitle(lecture, course)}`;
 }
 
 function formatMaterialLectureOption(lecture) {
   const course = courses.find((item) => item.id === lecture.courseId);
   const courseTitle = course?.title || `${lecture.year}年度講習会`;
   if (isArchiveLecture(lecture)) return `${courseTitle} アーカイブ資料`;
-  const title = lecture.title ? ` ${lecture.title}` : "";
-  return `${courseTitle} ${formatLectureNo(lecture.lectureNo)}${title}`;
+  return `${courseTitle} ${formatLectureTitle(lecture, course)}`;
 }
 
 function formatFileSize(bytes) {
@@ -156,6 +141,14 @@ function formatFileSize(bytes) {
 
 function selectedCourseYear(courseId) {
   return courses.find((course) => course.id === courseId)?.year || "";
+}
+
+function suggestNextLectureNo() {
+  if (lectureForm.elements.id.value || !courseSelect.value) return;
+  const lectureNumbers = lectures
+    .filter((lecture) => lecture.courseId === courseSelect.value && lecture.lectureNo > 0)
+    .map((lecture) => lecture.lectureNo);
+  lectureForm.elements.lectureNo.value = String(Math.max(0, ...lectureNumbers) + 1);
 }
 
 function scrollToForm(form) {
@@ -239,9 +232,15 @@ function resetCourseForm() {
 }
 
 function resetLectureForm() {
+  const selectedCourseId = courseSelect.value;
   lectureForm.reset();
   lectureForm.elements.id.value = "";
   lectureForm.elements.year.value = "";
+  if (courses.some((course) => course.id === selectedCourseId)) {
+    courseSelect.value = selectedCourseId;
+    lectureForm.elements.year.value = selectedCourseYear(selectedCourseId);
+    suggestNextLectureNo();
+  }
   setMessage(lectureMessage, "");
   updateLectureFormMode();
 }
@@ -261,7 +260,7 @@ function editCourse(course) {
   courseForm.elements.visibility.value = course.visibility || "public";
   courseForm.elements.startDate.value = course.startDate || "";
   courseForm.elements.endDate.value = course.endDate || "";
-  courseForm.elements.totalLectures.value = course.totalLectures || "";
+  courseForm.elements.lectureNumberFormat.value = course.lectureNumberFormat || "第{n}回";
   courseForm.elements.title.value = course.title || "";
   courseForm.elements.description.value = course.description || "";
   courseForm.elements.href.value = course.href || "";
@@ -276,6 +275,7 @@ function editLecture(lecture) {
   lectureForm.elements.year.value = lecture.year || "";
   lectureForm.elements.lectureDate.value = lecture.lectureDate || "";
   lectureForm.elements.lectureNo.value = lecture.lectureNo || "";
+  lectureForm.elements.displayLabel.value = lecture.displayLabel || "";
   lectureForm.elements.title.value = lecture.title || "";
   lectureForm.elements.note.value = lecture.note || "";
   setMessage(lectureMessage, "編集中です。");
@@ -528,10 +528,10 @@ function renderCourses() {
 
     const meta = document.createElement("p");
     meta.className = "resource-meta";
+    const registeredLectureCount = lectures.filter((lecture) => lecture.courseId === course.id && lecture.lectureNo > 0).length;
     meta.textContent = [
       formatCoursePeriod(course),
-      course.totalLectures ? `全${course.totalLectures}回` : "",
-      `${course.lectureCount} lectures`,
+      `講義 ${registeredLectureCount}件`,
       `${course.materialCount} materials`,
     ]
       .filter(Boolean)
@@ -584,7 +584,6 @@ function renderLectures() {
     courseMeta.className = "resource-meta";
     courseMeta.textContent = [
       formatCoursePeriod(course),
-      course.totalLectures ? `全${course.totalLectures}回` : "",
       `${course.materialCount}資料`,
     ]
       .filter(Boolean)
@@ -713,6 +712,8 @@ courseForm.addEventListener("submit", async (event) => {
     render();
     if (!courseSelect.value && !lectureForm.elements.id.value) {
       courseSelect.value = result.course.id;
+      lectureForm.elements.year.value = selectedCourseYear(result.course.id);
+      suggestNextLectureNo();
     }
     await refreshAfterSave(courseMessage, isEditing ? "講習会を更新しました。" : "講習会を作成しました。");
   } catch (error) {
@@ -841,6 +842,7 @@ targetTypeSelect.addEventListener("change", updateTargetTypeMode);
 
 courseSelect.addEventListener("change", () => {
   lectureForm.elements.year.value = selectedCourseYear(courseSelect.value);
+  suggestNextLectureNo();
 });
 
 adminAuthForm.addEventListener("submit", async (event) => {

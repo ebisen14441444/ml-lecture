@@ -78,10 +78,7 @@
               <input name="endDate" type="date" required>
             </label>
           </div>
-          <label>
-            <span>全何回</span>
-            <input name="totalLectures" type="number" min="1" step="1" placeholder="3" required>
-          </label>
+          <p class="section-note">講義数は、この講習会に登録した講義から自動で集計します。</p>
           <label>
             <span>講習会名</span>
             <input name="title" autocomplete="off" maxlength="120" placeholder="2026機械学習講習会" required>
@@ -90,6 +87,11 @@
             <span>概要</span>
             <textarea name="description" rows="3" maxlength="400"></textarea>
           </label>
+          <label>
+            <span>講義番号の表示形式</span>
+            <input name="lectureNumberFormat" autocomplete="off" maxlength="80" value="第{n}回" placeholder="第{n}回" pattern=".*\{n\}.*" title="{n} を含む表示形式を入力してください。" aria-describedby="lecture-number-format-help" required>
+          </label>
+          <p class="section-note" id="lecture-number-format-help">表示形式には {n} を含めてください。{n} を講義の並び順の番号に置き換えます。例: 第{n}回、epoch{n}、layer{n}</p>
           <label>
             <span>リンク先</span>
             <input name="href" autocomplete="off" maxlength="2048" placeholder="/years/2026/">
@@ -119,10 +121,15 @@
               <input name="lectureDate" type="date" required>
             </label>
             <label>
-              <span>第何回</span>
+              <span>並び順</span>
               <input name="lectureNo" type="number" min="1" step="1" placeholder="1" required>
             </label>
           </div>
+          <label>
+            <span>個別の表示名（任意）</span>
+            <input name="displayLabel" autocomplete="off" maxlength="80" placeholder="例: 特別講義" aria-describedby="lecture-display-label-help">
+          </label>
+          <p class="section-note" id="lecture-display-label-help">空欄の場合は講習会の表示形式に従います。入力すると、この講義だけ番号の代わりに表示します。</p>
           <label>
             <span>講義タイトル</span>
             <input name="title" autocomplete="off" maxlength="120" placeholder="空でもOK">
@@ -242,6 +249,6 @@
     </div>
   </footer>
 
-  <script src="./register.js?v=20260915-archive-materials"></script>
+  <script type="module" src="./register.js?v=20261023-lecture-labels"></script>
 </body>
 </html>

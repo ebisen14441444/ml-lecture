@@ -136,6 +136,27 @@ class MigrationTest(unittest.TestCase):
             self.assertEqual(row["external_url"], "")
         self.assertEqual(plan["entries"][0]["after"]["title"], "前置きスライド")
 
+    def test_numbering_settings_survive_archive_pdf_migration(self):
+        client = self.client()
+        client.db.executescript((migration.ROOT / "migrations/0008_lecture_numbering.sql").read_text())
+        client.db.execute("UPDATE courses SET lecture_number_format = ? WHERE id = ?",
+                          ("epoch{n}", "course-2024-ml"))
+        client.db.execute("UPDATE lectures SET display_label = ? WHERE id = ?",
+                          ("layer1 特別編", "course-2024-ml"))
+        client.db.commit()
+        snapshot = client.snapshot()
+        plan = self.plan(snapshot)
+        for table in ("courses", "lectures"):
+            self.assertEqual(plan["after"][table], snapshot[table])
+
+        self.apply(plan, client)
+        actual = client.snapshot()
+        self.assertEqual(migration.sorted_snapshot(actual), migration.sorted_snapshot(plan["after"]))
+        course = next(row for row in actual["courses"] if row["id"] == "course-2024-ml")
+        lecture = next(row for row in actual["lectures"] if row["id"] == "course-2024-ml")
+        self.assertEqual(course["lecture_number_format"], "epoch{n}")
+        self.assertEqual(lecture["display_label"], "layer1 特別編")
+
     def test_existing_and_duplicate_path_rows_are_preserved_with_distinct_keys(self):
         path = "/years/2024/ch01/lecture.pdf"
         rows = [material("custom-a", "https://ml-lecture.pages.dev" + path),

@@ -45,6 +45,7 @@ export function toLecture(row) {
     courseId: row.course_id || "",
     year: row.year,
     lectureNo: row.lecture_no,
+    displayLabel: row.display_label || "",
     title: row.title,
     lectureDate: row.lecture_date || "",
     note: row.note || "",
@@ -62,7 +63,8 @@ export function toCourse(row) {
     href: normalizeSiteLink(row.href),
     startDate: row.start_date || "",
     endDate: row.end_date || "",
-    totalLectures: row.total_lectures || 0,
+    totalLectures: row.lecture_count || 0,
+    lectureNumberFormat: row.lecture_number_format || "第{n}回",
     visibility: row.visibility,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -150,6 +152,25 @@ export async function listCourses(db, { includePrivate = false } = {}) {
     .all();
 
   return result.results.map(toCourse);
+}
+
+export async function getCourse(db, courseId) {
+  const row = await db
+    .prepare(
+      `SELECT
+         c.*,
+         COUNT(DISTINCT CASE WHEN l.lecture_no > 0 THEN l.id END) AS lecture_count,
+         COUNT(DISTINCT m.id) AS material_count
+       FROM courses c
+       LEFT JOIN lectures l ON l.course_id = c.id
+       LEFT JOIN materials m ON m.lecture_id = l.id
+       WHERE c.id = ?
+       GROUP BY c.id`
+    )
+    .bind(courseId)
+    .first();
+
+  return row ? toCourse(row) : null;
 }
 
 export async function getPublicCourseWithLectures(db, courseId) {

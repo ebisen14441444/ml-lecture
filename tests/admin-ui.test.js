@@ -3,8 +3,10 @@ import test from "node:test";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
 import { listLecturesWithMaterials } from "../functions/api/shared.js";
+import { formatLectureTitle } from "../assets/public-ui.js";
 
-const source = readFileSync(new URL("../register-6f2a9c/register.js", import.meta.url), "utf8");
+const source = readFileSync(new URL("../register-6f2a9c/register.js", import.meta.url), "utf8")
+  .replace(/^import \{ formatLectureTitle \} from "\.\.\/assets\/public-ui\.js";\n/, "");
 
 class Element {
   constructor(tag = "div") {
@@ -35,8 +37,8 @@ function setup(fetch, storedToken = "") {
     return nodes.get(id);
   };
   for (const [id, fields] of Object.entries({
-    "course-form": "id year visibility startDate endDate totalLectures title description href",
-    "lecture-form": "id year courseId lectureDate lectureNo title note",
+    "course-form": "id year visibility startDate endDate lectureNumberFormat title description href",
+    "lecture-form": "id year courseId lectureDate lectureNo displayLabel title note",
     "material-form": "id targetType lectureId title materialType visibility file url note",
     "admin-auth-form": "adminToken",
   })) {
@@ -45,6 +47,7 @@ function setup(fetch, storedToken = "") {
   const courseForm = get("course-form");
   const lectureForm = get("lecture-form");
   const materialForm = get("material-form");
+  courseForm.elements.lectureNumberFormat.value = courseForm.elements.lectureNumberFormat.defaultValue = "第{n}回";
   for (const [id, name, form, initial] of [
     ["course-select", "courseId", lectureForm, ""],
     ["lecture-select", "lectureId", materialForm, ""],
@@ -71,6 +74,7 @@ function setup(fetch, storedToken = "") {
   };
   const context = vm.createContext({
     document,
+    formatLectureTitle,
     sessionStorage: { getItem: (key) => storage.get(key), setItem: (key, value) => storage.set(key, value), removeItem: (key) => storage.delete(key) },
     FormData: class {
       constructor(form) { this.form = form; }
@@ -87,6 +91,135 @@ const json = (value, status = 200) => new Response(JSON.stringify(value), { stat
 const course = { id: "course-new", year: "2026", title: "New course", visibility: "public" };
 const submit = (form) => form.listeners.submit({ preventDefault() {} });
 const descendants = (element) => [element, ...element.children.flatMap(descendants)];
+
+test("admin forms expose lecture labels and explain automatic lecture counts", () => {
+  const html = readFileSync(new URL("../register-6f2a9c/index.html", import.meta.url), "utf8");
+  assert.doesNotMatch(html, /name="totalLectures"/);
+  assert.match(html, /講義数は、この講習会に登録した講義から自動で集計/);
+  assert.match(html, /name="lectureNumberFormat"[^>]*value="第\{n\}回"/);
+  assert.match(html, /epoch\{n\}、layer\{n\}/);
+  assert.match(html, /<span>並び順<\/span>/);
+  assert.match(html, /name="displayLabel"/);
+  assert.match(html, /空欄の場合は講習会の表示形式に従います/);
+  assert.match(html, /<script type="module" src="\.\/register\.js/);
+});
+
+test("course formats and individual labels agree in lecture cards and material choices", async () => {
+  const customCourse = { ...course, title: "Epoch course", lectureNumberFormat: "epoch{n}", totalLectures: 99, lectureCount: 99 };
+  const legacyCourse = { ...course, id: "legacy", title: "Legacy" };
+  const lectureRows = [
+    { id: "epoch", courseId: course.id, year: "2026", lectureNo: 1, title: "Basics", materials: [] },
+    { id: "override", courseId: course.id, year: "2026", lectureNo: 2, displayLabel: "特別講義", title: "Notes", materials: [] },
+    { id: "archive", courseId: course.id, year: "2026", lectureNo: 0, materials: [] },
+    { id: "legacy-lecture", courseId: "legacy", year: "2026", lectureNo: 3, title: "Intro", materials: [] },
+  ];
+  const ui = setup(async (url) => json(url === "/api/courses"
+    ? { courses: [customCourse, legacyCourse] }
+    : { lectures: lectureRows, supplementalMaterials: [] }));
+  await vm.runInContext("loadData()", ui.context);
+  const titles = descendants(ui.get("registered-lectures")).filter((node) => node.tagName === "h3").map((node) => node.textContent);
+  assert.ok(titles.includes("2026年度 epoch1 Basics"));
+  assert.ok(titles.includes("2026年度 特別講義 Notes"));
+  assert.ok(titles.includes("2026年度 第3回 Intro"));
+  const choices = ui.get("lecture-select").options.map((node) => node.textContent);
+  assert.ok(choices.includes("Epoch course epoch1 Basics"));
+  assert.ok(choices.includes("Epoch course 特別講義 Notes"));
+  assert.ok(choices.includes("Epoch course アーカイブ資料"));
+  assert.ok(choices.includes("Legacy 第3回 Intro"));
+  const courseMetadata = descendants(ui.get("registered-courses")).map((node) => node.textContent || "").join("\n");
+  assert.match(courseMetadata, /講義 2件/);
+  assert.doesNotMatch(courseMetadata, /99/);
+});
+
+test("course format editing saves the format without a manual total and reset restores the default", async () => {
+  const savedCourse = { ...course, lectureNumberFormat: "epoch{n}" };
+  const writes = [];
+  const ui = setup(async (url, options = {}) => {
+    if (options.method) {
+      const payload = JSON.parse(options.body);
+      writes.push({ url, method: options.method, payload });
+      savedCourse.lectureNumberFormat = payload.lectureNumberFormat;
+      return json({ course: savedCourse });
+    }
+    return json(url === "/api/courses" ? { courses: [savedCourse] } : { lectures: [], supplementalMaterials: [] });
+  });
+  await vm.runInContext("loadData()", ui.context);
+  ui.context.fixtureCourse = savedCourse;
+  vm.runInContext("editCourse(fixtureCourse)", ui.context);
+  assert.equal(ui.courseForm.elements.lectureNumberFormat.value, "epoch{n}");
+  ui.courseForm.elements.lectureNumberFormat.value = "layer{n}";
+  await submit(ui.courseForm);
+  assert.equal(writes[0].method, "PUT");
+  assert.equal(writes[0].payload.lectureNumberFormat, "layer{n}");
+  assert.equal(Object.hasOwn(writes[0].payload, "totalLectures"), false);
+  assert.equal(ui.courseForm.elements.lectureNumberFormat.value, "第{n}回");
+  assert.equal(ui.get("course-select").value, course.id);
+  assert.equal(ui.lectureForm.elements.lectureNo.value, "1");
+  vm.runInContext('editCourse({ id: "old", year: "2024" })', ui.context);
+  assert.equal(ui.courseForm.elements.lectureNumberFormat.value, "第{n}回");
+});
+
+test("lecture creation retains its course, suggests the next order and counts saved lectures after a refresh failure", async () => {
+  const lectureRows = [
+    { id: "first", courseId: course.id, year: "2026", lectureNo: 1, materials: [] },
+    { id: "fifth", courseId: course.id, year: "2026", lectureNo: 5, materials: [] },
+    { id: "archive", courseId: course.id, year: "2026", lectureNo: 0, materials: [] },
+  ];
+  const writes = [];
+  let saved = false;
+  const ui = setup(async (url, options = {}) => {
+    if (options.method) {
+      const payload = JSON.parse(options.body);
+      writes.push({ url, method: options.method, payload });
+      saved = true;
+      return json({ lecture: { ...payload, id: "sixth", lectureNo: Number(payload.lectureNo), materials: [] } }, 201);
+    }
+    if (saved) return new Response("Unavailable", { status: 503 });
+    return json(url === "/api/courses" ? { courses: [course] } : { lectures: lectureRows, supplementalMaterials: [] });
+  });
+  await vm.runInContext("loadData()", ui.context);
+  ui.get("course-select").value = course.id;
+  ui.get("course-select").listeners.change();
+  assert.equal(ui.lectureForm.elements.lectureNo.value, "6");
+  ui.lectureForm.elements.displayLabel.value = "特別講義";
+  ui.lectureForm.elements.title.value = "Extra";
+  await submit(ui.lectureForm);
+  assert.equal(writes[0].url, "/api/lectures");
+  assert.equal(writes[0].payload.lectureNo, "6");
+  assert.equal(writes[0].payload.displayLabel, "特別講義");
+  assert.equal(ui.get("course-select").value, course.id);
+  assert.equal(ui.lectureForm.elements.lectureNo.value, "7");
+  assert.equal(ui.lectureForm.elements.displayLabel.value, "");
+  assert.equal(ui.lectureForm.elements.title.value, "");
+  const labels = descendants(ui.get("registered-courses")).map((node) => node.textContent || "").join("\n");
+  assert.match(labels, /講義 3件/);
+  assert.match(ui.get("lecture-message").textContent, /講義を作成しました.*一覧の再取得に失敗/);
+});
+
+test("lecture edits and failed saves preserve order and labels while a new lecture starts with its course next order", async () => {
+  const secondCourse = { ...course, id: "second-course" };
+  const existing = { id: "existing", courseId: course.id, year: "2026", lectureNo: 2, displayLabel: "個別名", materials: [] };
+  const ui = setup(async (url, options = {}) => options.method
+    ? json({ error: "保存失敗" }, 400)
+    : json(url === "/api/courses" ? { courses: [course, secondCourse] } : { lectures: [existing], supplementalMaterials: [] }));
+  await vm.runInContext("loadData()", ui.context);
+  ui.context.fixtureLecture = existing;
+  vm.runInContext("editLecture(fixtureLecture)", ui.context);
+  assert.equal(ui.lectureForm.elements.displayLabel.value, "個別名");
+  ui.lectureForm.elements.lectureNo.value = "9";
+  ui.lectureForm.elements.displayLabel.value = "変更した個別名";
+  ui.get("course-select").value = secondCourse.id;
+  ui.get("course-select").listeners.change();
+  assert.equal(ui.lectureForm.elements.lectureNo.value, "9");
+  await submit(ui.lectureForm);
+  assert.equal(ui.lectureForm.elements.id.value, existing.id);
+  assert.equal(ui.lectureForm.elements.lectureNo.value, "9");
+  assert.equal(ui.lectureForm.elements.displayLabel.value, "変更した個別名");
+  vm.runInContext("resetLectureForm()", ui.context);
+  assert.equal(ui.get("course-select").value, secondCourse.id);
+  assert.equal(ui.lectureForm.elements.lectureNo.value, "1");
+  assert.equal(ui.lectureForm.elements.displayLabel.value, "");
+});
 
 test("admin lecture listing includes course archives with their PDFs and keeps supplements separate", async () => {
   const lectureRows = [
