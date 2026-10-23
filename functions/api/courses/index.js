@@ -15,6 +15,9 @@ function normalizeCourse(payload, existing = {}) {
   const startDate = cleanText(payload.startDate, 32);
   const lectureNumberFormat = String(payload.lectureNumberFormat ?? existing.lecture_number_format ?? "").trim();
   const visibility = cleanText(payload.visibility, 16) || "public";
+  const homeSection = payload.homeSection === undefined
+    ? existing.home_section ?? "archive"
+    : payload.homeSection;
 
   if (!year) {
     throw new Error("年度を入力してください。");
@@ -25,6 +28,9 @@ function normalizeCourse(payload, existing = {}) {
   if (!["public", "unlisted", "private"].includes(visibility)) {
     throw new Error("公開範囲を確認してください。");
   }
+  if (!["event", "archive"].includes(homeSection)) {
+    throw new Error("表示先を選択してください。");
+  }
   if (lectureNumberFormat.length > 80 || (lectureNumberFormat && !lectureNumberFormat.includes("{n}"))) {
     throw new Error("番号の表示形式は {n} を含む 80 文字以内で入力してください。");
   }
@@ -32,7 +38,7 @@ function normalizeCourse(payload, existing = {}) {
     throw new Error("実施開始日を入力してください。");
   }
 
-  return { year, title, description, startDate, lectureNumberFormat, visibility };
+  return { year, title, description, startDate, lectureNumberFormat, visibility, homeSection };
 }
 
 export async function onRequestGet({ env, request, data }) {
@@ -63,8 +69,8 @@ export async function onRequestPost({ env, request, data }) {
     await env.DB.prepare(
       `INSERT INTO courses
         (id, year, title, description, href, start_date, lecture_number_format,
-         visibility, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+         visibility, home_section, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
       .bind(
         id,
@@ -75,6 +81,7 @@ export async function onRequestPost({ env, request, data }) {
         course.startDate,
         course.lectureNumberFormat,
         course.visibility,
+        course.homeSection,
         now,
         now
       )
@@ -117,7 +124,7 @@ export async function onRequestPut({ env, request, data }) {
     await env.DB.prepare(
       `UPDATE courses
        SET year = ?, title = ?, description = ?, start_date = ?,
-           lecture_number_format = ?, visibility = ?, updated_at = ?
+           lecture_number_format = ?, visibility = ?, home_section = ?, updated_at = ?
        WHERE id = ?`
     )
       .bind(
@@ -127,6 +134,7 @@ export async function onRequestPut({ env, request, data }) {
         course.startDate,
         course.lectureNumberFormat,
         course.visibility,
+        course.homeSection,
         now,
         id
       )

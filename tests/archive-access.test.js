@@ -112,20 +112,27 @@ test("only deployed JS and CSS are accessible before login, never SPA fallbacks"
   const { visit, delivered } = await fixture(t);
   for (const [path, contentType] of [
     ["/assets/site.css", "text/css; charset=utf-8"],
+    ["/assets/home.css?v=1", "text/css; charset=utf-8"],
     ["/assets/course.js", "application/javascript"],
+    ["/assets/home-library.js", "application/javascript; charset=utf-8"],
     ["/assets/public-ui.js", "text/javascript"],
     ["/assets/public-supplements.js?v=1", "text/javascript"],
   ]) {
     assert.equal((await visit(path, { loggedIn: false, contentType })).status, 200);
   }
-  assert.equal(delivered(), 4);
-  for (const path of ["/assets", "/assets/", "/assets/no-such-file", "/assets/template.html", "/assets/site%2ecss"]) {
+  assert.equal(delivered(), 6);
+  for (const path of ["/assets", "/assets/", "/assets/no-such-file", "/assets/template.html", "/assets/site%2ecss", "/assets/config.yaml", "/assets/home.css.bak", "/assets/home-library.js.map", "/assets/home-library%2ejs"]) {
     const response = await visit(path, { loggedIn: false });
     assert.equal(response.status, 404, path);
     assert.doesNotMatch(await response.text(), /protected asset/);
   }
-  assert.equal(delivered(), 4);
-  assert.equal((await visit("/assets/site.css", { loggedIn: false, contentType: "text/html" })).status, 404);
+  assert.equal(delivered(), 6);
+  for (const path of ["/assets/site.css", "/assets/home.css", "/assets/home-library.js"]) {
+    assert.equal((await visit(path, { loggedIn: false, contentType: "text/html" })).status, 404);
+  }
+  assert.equal((await visit("/assets/home.css", { loggedIn: false, contentType: "text/css", method: "HEAD" })).status, 200);
+  assert.equal((await visit("/assets/home-library.js", { loggedIn: false, contentType: "text/javascript", method: "HEAD" })).status, 200);
+  assert.equal((await visit("/assets/home-library.js", { loggedIn: false, contentType: "text/javascript", method: "POST" })).status, 404);
   assert.equal((await visit("/assets/site.css", { loggedIn: false, status: 304 })).status, 304);
 });
 

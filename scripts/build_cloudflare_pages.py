@@ -14,6 +14,8 @@ PUBLIC_FILES = (
     "LICENSE",
     "SECURITY.md",
     "assets/course.js",
+    "assets/home-library.js",
+    "assets/home.css",
     "assets/public-ui.js",
     "assets/site.css",
     "assets/public-supplements.js",

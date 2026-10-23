@@ -64,6 +64,7 @@ export function toCourse(row) {
     totalLectures: row.lecture_count || 0,
     lectureNumberFormat: row.lecture_number_format ?? "第{n}回",
     visibility: row.visibility,
+    homeSection: row.home_section ?? "archive",
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     lectureCount: row.lecture_count || 0,

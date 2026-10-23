@@ -6,82 +6,101 @@
   <meta name="color-scheme" content="light">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'none'">
   <meta name="referrer" content="strict-origin-when-cross-origin">
-  <title>機械学習イベント</title>
-  <meta name="description" content="イベント別に機械学習イベントの資料を公開するためのポータルサイトです。">
-  <link rel="stylesheet" href="assets/site.css">
+  <title>ML Archive in traP</title>
+  <meta name="description" content="traP Kaggle班のイベント資料アーカイブ。">
+  <link rel="stylesheet" href="assets/site.css?v=20261023-home-v1">
+  <link rel="stylesheet" href="assets/home.css?v=20261023-home-v1">
 </head>
-<body>
-  <header class="site-header">
-    <div class="site-shell top-nav">
-      <a class="brand" href="./" aria-label="機械学習イベント ホーム">
-        <span class="brand-mark">ML</span>
-        <span>機械学習イベント</span>
+<body class="archive-home">
+  <header class="ml-shell ml-header">
+    <a class="ml-brand" href="./" aria-label="ML Archive in traP ホーム">
+      <span class="ml-logo" aria-hidden="true">ML<span></span></span>
+      <span>ML Archive in traP</span>
+    </a>
+    <nav aria-label="主要リンク">
+      <a href="#events" class="ml-current">Event</a>
+      <a href="#courses">Archive</a>
+      <a href="#supplements">補足資料</a>
+      <a href="/api/auth/logout" class="ml-logout" aria-label="ログアウト">
+        <svg class="ml-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M10 5H5v14h5M13 8l4 4-4 4M8 12h12"/></svg>
       </a>
-      <nav class="nav-links" aria-label="主要リンク">
-        <a href="#supplements">補足資料</a>
-        <a href="#courses">イベント別資料</a>
-        <a href="LICENSE">License</a>
-        <a href="/api/auth/logout">ログアウト</a>
-      </nav>
-    </div>
+    </nav>
   </header>
 
-  <main>
-    <section class="site-shell hero">
+  <main class="ml-shell ml-page">
+    <div class="ml-page-heading">
       <div>
-        <!-- <p class="eyebrow">Machine Learning Lecture Archive</p> -->
-        <h1>Machine Learning Lecture Archive</h1>
-        <p class="lead">
-          Kaggle班で実施したイベントの資料をイベント別に公開するためのポータルサイトです。
-        </p>
+        <p class="ml-eyebrow">KAGGLE / MATERIALS</p>
+        <h1>ML Archive in traP</h1>
       </div>
-    </section>
+      <label class="ml-search">
+        <svg class="ml-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg>
+        <input id="event-search" type="search" aria-label="イベントを検索" placeholder="イベント名で検索" aria-keyshortcuts="/" disabled>
+        <kbd aria-hidden="true">/</kbd>
+      </label>
+    </div>
 
-    <section class="site-shell section" id="supplements">
-      <div class="section-head">
-        <h2>事前準備・補足資料</h2>
-        <p class="section-note">初回参加前や演習中に参照しやすいよう、よく使う資料をまとめています。</p>
-      </div>
-      <div id="supplement-status" role="status" aria-live="polite"></div>
-      <div class="scroll-row" id="dynamic-supplements">
-        <a class="material-card" href="years/2024/supplement/colab.html">
-          <span class="card-kicker">Setup</span>
-          <h3 class="card-title">Google Colaboratory の使い方</h3>
-          <p class="card-text">環境構築に不安がある人向けに、ColabとJupyter Notebookの基本を確認できます。</p>
-          <span class="card-meta">
-            <span class="pill">Colab</span>
-            <span class="pill">Notebook</span>
-          </span>
-        </a>
-        <a class="material-card" href="years/2024/supplement/pandas.html">
-          <span class="card-kicker">Cheat Sheet</span>
-          <h3 class="card-title">Pandas 基本操作チートシート</h3>
-          <p class="card-text">表形式データの読み込み、列選択、絞り込み、集計など、機械学習前処理でよく使う操作を確認できます。</p>
-          <span class="card-meta">
-            <span class="pill">Pandas</span>
-            <span class="pill">Python</span>
-          </span>
-        </a>
-      </div>
-    </section>
+    <div class="ml-shelf-layout">
+      <div class="ml-events">
+        <div id="library-status" role="status" aria-live="polite"></div>
+        <section id="events" aria-labelledby="events-heading">
+          <div class="ml-section-heading">
+            <h2 id="events-heading">Event</h2>
+            <span class="ml-section-line" aria-hidden="true"></span>
+            <span class="ml-muted" id="event-count"></span>
+          </div>
+          <div class="ml-ongoing-grid" id="dynamic-events" aria-busy="true">
+            <div class="notice">イベントを読み込んでいます。</div>
+          </div>
+        </section>
 
-    <section class="site-shell section" id="courses">
-      <div class="section-head">
-        <h2>イベント別資料</h2>
-        <p class="section-note">各イベントのページから、全体スライド、各回PDF、補足資料にアクセスできます。</p>
+        <section id="courses" class="ml-year-section" aria-labelledby="archive-heading">
+          <div class="ml-section-heading">
+            <h2 id="archive-heading">Archive</h2>
+            <span class="ml-section-line" aria-hidden="true"></span>
+            <span class="ml-muted" id="archive-count"></span>
+          </div>
+          <div class="ml-filterbar">
+            <div class="ml-years" id="archive-years" role="group" aria-label="年度で絞り込み">
+              <button type="button" data-year="" aria-pressed="true" disabled>すべて</button>
+            </div>
+            <select class="ml-sort" id="archive-sort" aria-label="Archiveの並び順" disabled>
+              <option value="new">新しい順</option>
+              <option value="old">古い順</option>
+              <option value="name">名前順</option>
+            </select>
+          </div>
+          <div class="ml-event-grid" id="dynamic-courses" aria-busy="true"></div>
+        </section>
+        <noscript><p class="notice">イベント一覧を表示するにはJavaScriptを有効にしてください。</p></noscript>
       </div>
-      <div class="scroll-row" id="dynamic-courses" role="status" aria-live="polite">
-        <div class="notice">イベントを読み込んでいます。</div>
-      </div>
-      <noscript><p class="notice">イベント一覧を表示するにはJavaScriptを有効にしてください。</p></noscript>
-    </section>
+
+      <aside class="ml-resource-aside" id="supplements" aria-labelledby="supplements-heading">
+        <div class="ml-resource-heading">
+          <svg class="ml-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M6 4h12v17l-6-4-6 4Z"/></svg>
+          <h2 id="supplements-heading">補足資料</h2>
+        </div>
+        <div id="supplement-status" role="status" aria-live="polite"></div>
+        <div id="dynamic-supplements">
+          <a class="ml-resource" href="years/2024/supplement/colab.html">
+            <span class="ml-resource-kind">SETUP</span>
+            <strong>Google Colaboratory の使い方</strong>
+            <span class="ml-resource-bottom">Colab / Notebook <span aria-hidden="true">↗</span></span>
+          </a>
+          <a class="ml-resource" href="years/2024/supplement/pandas.html">
+            <span class="ml-resource-kind">CHEAT SHEET</span>
+            <strong>Pandas 基本操作チートシート</strong>
+            <span class="ml-resource-bottom">Python / Pandas <span aria-hidden="true">↗</span></span>
+          </a>
+        </div>
+      </aside>
+    </div>
   </main>
 
-  <footer class="site-footer">
-    <div class="site-shell">
-      <p>Materials are provided under the license included in this repository.</p>
-    </div>
+  <footer class="ml-shell ml-footer">
+    <span>ML Archive in traP</span>
+    <a href="LICENSE">License <span aria-hidden="true">↗</span></a>
   </footer>
-  <script type="module" src="assets/public-supplements.js?v=20261023-events-v1"></script>
+  <script type="module" src="assets/public-supplements.js?v=20261023-home-v1"></script>
 </body>
 </html>

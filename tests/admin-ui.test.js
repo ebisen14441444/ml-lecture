@@ -37,7 +37,7 @@ function setup(fetch, storedToken = "", now = "2026-10-23T00:00:00.000Z") {
     return nodes.get(id);
   };
   for (const [id, fields] of Object.entries({
-    "course-form": "id year visibility startDate lectureNumberFormat title description",
+    "course-form": "id year visibility homeSection startDate lectureNumberFormat title description",
     "lecture-form": "id year courseId lectureDate lectureNo title note",
     "material-form": "id targetType courseId lectureId title sourceType visibility file url note",
     "admin-auth-form": "adminToken",
@@ -48,6 +48,8 @@ function setup(fetch, storedToken = "", now = "2026-10-23T00:00:00.000Z") {
   const lectureForm = get("lecture-form");
   const materialForm = get("material-form");
   courseForm.elements.lectureNumberFormat.value = courseForm.elements.lectureNumberFormat.defaultValue = "";
+  courseForm.elements.homeSection.tagName = "select";
+  courseForm.elements.homeSection.value = courseForm.elements.homeSection.defaultValue = "archive";
   for (const [id, name, form, initial] of [
     ["course-select", "courseId", lectureForm, ""],
     ["material-course-select", "courseId", materialForm, ""],
@@ -111,6 +113,11 @@ test("admin forms use event terminology and make numbering optional without redu
   assert.doesNotMatch(html, /講習会/);
   assert.match(html, /イベント登録/);
   assert.match(html, /イベント名/);
+  assert.match(html, /<title>資料登録 \| ML Archive in traP<\/title>/);
+  assert.match(html, /aria-label="ML Archive in traP ホーム"/);
+  assert.match(html, /name="homeSection"/);
+  assert.match(html, /<option value="event">Event<\/option>/);
+  assert.match(html, /<option value="archive" selected>Archive<\/option>/);
   assert.match(html, /イベントを選択/);
   assert.match(html, /name="lectureNumberFormat"[^>]*value=""/);
   assert.doesNotMatch(html.match(/<input name="lectureNumberFormat"[^>]*>/)[0], /required/);
@@ -133,6 +140,50 @@ test("new courses default to the current JST year and editing preserves the stor
   assert.equal(vm.runInContext('formatCoursePeriod({ startDate: "2024-06-01", endDate: "2024-07-01" })', ui.context), "2024-06-01");
   vm.runInContext("resetCourseForm()", ui.context);
   assert.equal(ui.courseForm.elements.year.value, "2027");
+});
+
+test("event home section defaults and resets to Archive while editing restores its saved section", () => {
+  const ui = setup(async () => json({}));
+  assert.equal(ui.courseForm.elements.homeSection.value, "archive");
+  vm.runInContext('editCourse({ id: "existing", title: "Original event title", homeSection: "event" })', ui.context);
+  assert.equal(ui.courseForm.elements.homeSection.value, "event");
+  assert.equal(ui.courseForm.elements.title.value, "Original event title");
+  vm.runInContext("resetCourseForm()", ui.context);
+  assert.equal(ui.courseForm.elements.homeSection.value, "archive");
+  vm.runInContext('editCourse({ id: "existing", title: "Original event title" })', ui.context);
+  assert.equal(ui.courseForm.elements.homeSection.value, "archive");
+});
+
+test("event creation and editing preserve the chosen home section in the request and registered card", async (t) => {
+  for (const method of ["POST", "PUT"]) {
+    for (const homeSection of ["event", "archive"]) {
+      await t.test(`${method} ${homeSection}`, async () => {
+        let payload;
+        let savedCourse = { ...course, homeSection: "archive" };
+        const ui = setup(async (url, options = {}) => {
+          if (options.method) {
+            assert.equal(options.method, method);
+            payload = JSON.parse(options.body);
+            savedCourse = { ...savedCourse, title: payload.title, homeSection: payload.homeSection };
+            return json({ course: savedCourse });
+          }
+          return json(url === "/api/courses" ? { courses: [savedCourse] } : { lectures: [], supplementalMaterials: [] });
+        });
+        if (method === "PUT") {
+          ui.context.fixtureCourse = savedCourse;
+          vm.runInContext("editCourse(fixtureCourse)", ui.context);
+        }
+        ui.courseForm.elements.homeSection.value = homeSection;
+        ui.courseForm.elements.title.value = "Unchanged event title";
+        await submit(ui.courseForm);
+        assert.equal(payload.homeSection, homeSection);
+        assert.equal(payload.title, "Unchanged event title");
+        assert.equal(vm.runInContext("courses[0].homeSection", ui.context), homeSection);
+        assert.equal(ui.courseForm.elements.homeSection.value, "archive");
+        assert.ok(descendants(ui.get("registered-courses")).some((node) => node.className === "pill" && node.textContent === (homeSection === "event" ? "Event" : "Archive")));
+      });
+    }
+  }
 });
 
 test("event deletion is available only while editing and leaves existing event titles untouched", () => {

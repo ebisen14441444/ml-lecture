@@ -1,4 +1,4 @@
-import { formatLectureTitle } from "../assets/public-ui.js?v=20261023-events-v1";
+import { formatLectureTitle } from "../assets/public-ui.js?v=20261023-home-v1";
 
 const REGISTER_PATH = "register-6f2a9c";
 const SUPPLEMENT_LECTURE_ID = "supplement-materials";
@@ -259,6 +259,7 @@ function editCourse(course) {
   courseForm.elements.id.value = course.id;
   courseForm.elements.year.value = course.year || "";
   courseForm.elements.visibility.value = course.visibility || "public";
+  courseForm.elements.homeSection.value = course.homeSection || "archive";
   courseForm.elements.startDate.value = course.startDate || "";
   courseForm.elements.lectureNumberFormat.value = course.lectureNumberFormat ?? "";
   courseForm.elements.title.value = course.title || "";
@@ -517,6 +518,10 @@ function renderCourses() {
     visibility.className = "pill";
     visibility.textContent = course.visibility;
     actions.append(visibility);
+    const homeSection = document.createElement("span");
+    homeSection.className = "pill";
+    homeSection.textContent = course.homeSection === "event" ? "Event" : "Archive";
+    actions.append(homeSection);
     actions.append(createEditButton("編集", () => editCourse(course)));
     header.append(actions);
     section.append(header);

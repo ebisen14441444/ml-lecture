@@ -1,4 +1,4 @@
-import { PublicRequestError, fetchPublicJson, courseLabels, formatLectureTitle, formatFileSize, showNotice, showLoadError } from "./public-ui.js?v=20261023-events-v1";
+import { PublicRequestError, fetchPublicJson, courseLabels, formatLectureTitle, formatFileSize, showNotice, showLoadError } from "./public-ui.js?v=20261023-home-v1";
 
 const titleElement = document.querySelector("#course-title");
 const yearElement = document.querySelector("#course-year");
@@ -99,7 +99,7 @@ async function loadCourse() {
   const id = params.get("id");
 
   titleElement.textContent = "イベント資料";
-  document.title = "イベント資料 | 機械学習イベント";
+  document.title = "イベント資料 | ML Archive in traP";
   yearElement.textContent = "";
   descriptionElement.textContent = "";
   metaElement.textContent = "";
@@ -114,7 +114,7 @@ async function loadCourse() {
     const { course, lectures } = await fetchPublicJson(`/api/public/course?id=${encodeURIComponent(id)}`);
     if (!course || !Array.isArray(lectures)) throw new Error("Invalid course");
     const cards = lectures.map((lecture) => createLectureCard(lecture, course));
-    document.title = `${course.title} | 機械学習イベント`;
+    document.title = `${course.title} | ML Archive in traP`;
     titleElement.textContent = course.title;
     yearElement.textContent = course.year;
     descriptionElement.textContent = course.description || "";

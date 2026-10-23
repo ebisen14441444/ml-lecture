@@ -11,7 +11,9 @@ const PUBLIC_PATHS = new Set([
 const LOGGED_EXTENSIONS = new Set(["", ".html", ".pdf", ".ppt", ".pptx", ".ipynb", ".json"]);
 const PUBLIC_ASSETS = new Map([
   ["/assets/site.css", "text/css"],
+  ["/assets/home.css", "text/css"],
   ["/assets/course.js", "javascript"],
+  ["/assets/home-library.js", "javascript"],
   ["/assets/public-supplements.js", "javascript"],
   ["/assets/public-ui.js", "javascript"],
 ]);
