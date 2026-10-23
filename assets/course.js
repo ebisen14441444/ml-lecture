@@ -1,4 +1,4 @@
-import { PublicRequestError, fetchPublicJson, courseLabels, formatLectureTitle, formatFileSize, showNotice, showLoadError } from "./public-ui.js";
+import { PublicRequestError, fetchPublicJson, courseLabels, formatLectureTitle, formatFileSize, showNotice, showLoadError } from "./public-ui.js?v=20261023-registration-v2";
 
 const titleElement = document.querySelector("#course-title");
 const yearElement = document.querySelector("#course-year");

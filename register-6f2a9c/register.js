@@ -1,4 +1,4 @@
-import { formatLectureTitle } from "../assets/public-ui.js";
+import { formatLectureTitle } from "../assets/public-ui.js?v=20261023-registration-v2";
 
 const REGISTER_PATH = "register-6f2a9c";
 const SUPPLEMENT_LECTURE_ID = "supplement-materials";

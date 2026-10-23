@@ -6,7 +6,7 @@ import { listLecturesWithMaterials } from "../functions/api/shared.js";
 import { formatLectureTitle } from "../assets/public-ui.js";
 
 const source = readFileSync(new URL("../register-6f2a9c/register.js", import.meta.url), "utf8")
-  .replace(/^import \{ formatLectureTitle \} from "\.\.\/assets\/public-ui\.js";\n/, "");
+  .replace(/^import \{ formatLectureTitle \} from "\.\.\/assets\/public-ui\.js(?:\?[^\"]*)?";\n/, "");
 
 class Element {
   constructor(tag = "div") {

@@ -1,4 +1,4 @@
-import { fetchPublicJson, courseLabels, showNotice, showLoadError } from "./public-ui.js";
+import { fetchPublicJson, courseLabels, showNotice, showLoadError } from "./public-ui.js?v=20261023-registration-v2";
 
 const dynamicSupplementList = document.querySelector("#dynamic-supplements");
 const dynamicCourseList = document.querySelector("#dynamic-courses");
