@@ -25,7 +25,6 @@ const courseInput = {
   year: "2026",
   title: "機械学習講習会",
   startDate: "2026-10-01",
-  endDate: "2026-12-01",
   visibility: "public",
 };
 const lectureInput = {
@@ -34,11 +33,12 @@ const lectureInput = {
   lectureDate: "2026-10-01",
 };
 
-function fixture(t, beforeNumberingMigration = () => {}) {
+function fixture(t, beforeNumberingMigration = () => {}, { applyEndDateMigration = true } = {}) {
   const sqlite = new DatabaseSync(":memory:");
   t.after(() => sqlite.close());
   const migrations = new URL("../migrations/", import.meta.url);
   for (const name of readdirSync(migrations).filter((name) => name.endsWith(".sql")).sort()) {
+    if (name === "0009_drop_course_end_date.sql" && !applyEndDateMigration) continue;
     if (name === "0008_lecture_numbering.sql") beforeNumberingMigration(sqlite);
     sqlite.exec(readFileSync(new URL(name, migrations), "utf8"));
   }
@@ -120,21 +120,91 @@ test("numbering migration preserves existing courses and derives counts without 
   const publicCourse = await getPublicCourseWithLectures(f.DB, stored.id);
   assert.equal(publicCourse.course.totalLectures, 2);
   assert.deepEqual(publicCourse.lectures.map((lecture) => lecture.lectureNo), [2, 7]);
-  assert.deepEqual(publicCourse.lectures.map((lecture) => lecture.displayLabel), ["", ""]);
+  assert.ok(publicCourse.lectures.every((lecture) => !Object.hasOwn(lecture, "displayLabel")));
   assert.equal(toCourse({ total_lectures: 99 }).totalLectures, 0);
   assert.equal(toCourse({}).lectureNumberFormat, "第{n}回");
-  assert.equal(toLecture({}).displayLabel, "");
+  assert.equal(Object.hasOwn(toLecture({ display_label: "旧表示名" }), "displayLabel"), false);
 });
 
-test("courses can be created without a planned total and never persist a supplied legacy total", async (t) => {
+test("courses can be created with only a start date and never use a supplied legacy total or end date", async (t) => {
   const f = fixture(t);
-  for (const payload of [{}, { totalLectures: 500 }]) {
+  for (const payload of [{}, { totalLectures: 500, endDate: "1900-01-01" }]) {
     const course = await addCourse(f, payload);
+    assert.equal(course.startDate, courseInput.startDate);
+    assert.equal(Object.hasOwn(course, "endDate"), false);
     assert.equal(course.totalLectures, 0);
     assert.equal(course.lectureCount, 0);
     assert.equal(course.lectureNumberFormat, "第{n}回");
     assert.equal(f.sqlite.prepare("SELECT total_lectures FROM courses WHERE id = ?").get(course.id).total_lectures, null);
   }
+  assert.equal(Object.hasOwn(toCourse({ end_date: "2026-12-01" }), "endDate"), false);
+});
+
+test("course registration ignores link inputs and preserves existing navigation before and after the end-date migration", async (t) => {
+  for (const applyEndDateMigration of [false, true]) {
+    const f = fixture(t, undefined, { applyEndDateMigration });
+    const created = await addCourse(f, { href: "https://example.com/new-link" });
+    assert.equal(created.href, "");
+    assert.equal(f.sqlite.prepare("SELECT href FROM courses WHERE id = ?").get(created.id).href, "");
+    const update = await f.invoke(updateCourse, "PUT", {
+      ...courseInput,
+      id: created.id,
+      href: "https://example.com/changed-link",
+      endDate: "1900-01-01",
+    });
+    assert.equal(update.status, 200);
+    const updated = (await update.json()).course;
+    assert.equal(updated.href, "");
+    assert.equal(Object.hasOwn(updated, "endDate"), false);
+
+    if (!applyEndDateMigration) {
+      f.sqlite.exec("UPDATE courses SET end_date = '2020-01-01' WHERE id = 'course-2024-ml'");
+    }
+    const existing = await f.invoke(updateCourse, "PUT", {
+      ...courseInput,
+      id: "course-2024-ml",
+      href: "https://example.com/replace-archive",
+    });
+    assert.equal(existing.status, 200);
+    const course = (await existing.json()).course;
+    assert.equal(course.href, "/years/2024/");
+    assert.equal(course.startDate, courseInput.startDate);
+    assert.equal(Object.hasOwn(course, "endDate"), false);
+    assert.equal(f.sqlite.prepare("SELECT href FROM courses WHERE id = 'course-2024-ml'").get().href, "/years/2024/");
+    if (!applyEndDateMigration) {
+      assert.equal(f.sqlite.prepare("SELECT end_date FROM courses WHERE id = 'course-2024-ml'").get().end_date, "2020-01-01");
+    }
+  }
+});
+
+test("end-date migration removes the stored column and values while preserving courses and related data", async (t) => {
+  const f = fixture(t, undefined, { applyEndDateMigration: false });
+  const course = await addCourse(f, { lectureNumberFormat: "Lesson {n}" });
+  const lecture = await addLecture(f, course.id);
+  f.sqlite.prepare("UPDATE courses SET end_date = '2099-12-31' WHERE id = ?").run(course.id);
+  f.sqlite.prepare(`INSERT INTO materials
+    (id, lecture_id, title, material_type, visibility, file_key, file_name,
+     file_size, content_type, created_at, updated_at)
+    VALUES ('migration-pdf', ?, 'PDF', 'pdf', 'public', 'file.pdf', 'file.pdf',
+     1, 'application/pdf', 'before', 'before')`).run(lecture.id);
+  const coursesBefore = f.sqlite.prepare("SELECT * FROM courses ORDER BY id").all()
+    .map(({ end_date, ...row }) => row);
+  const lecturesBefore = f.sqlite.prepare("SELECT * FROM lectures ORDER BY id").all();
+  const materialsBefore = f.sqlite.prepare("SELECT * FROM materials ORDER BY id").all();
+  const indexesBefore = f.sqlite.prepare("SELECT name, sql FROM sqlite_schema WHERE type = 'index' ORDER BY name").all();
+
+  f.sqlite.exec(readFileSync(new URL("../migrations/0009_drop_course_end_date.sql", import.meta.url), "utf8"));
+
+  assert.ok(f.sqlite.prepare("PRAGMA table_info(courses)").all().every((column) => column.name !== "end_date"));
+  assert.throws(() => f.sqlite.prepare("SELECT end_date FROM courses"), /no such column/);
+  assert.deepEqual(f.sqlite.prepare("SELECT * FROM courses ORDER BY id").all().map((row) => ({ ...row })), coursesBefore);
+  assert.deepEqual(f.sqlite.prepare("SELECT * FROM lectures ORDER BY id").all(), lecturesBefore);
+  assert.deepEqual(f.sqlite.prepare("SELECT * FROM materials ORDER BY id").all(), materialsBefore);
+  assert.deepEqual(f.sqlite.prepare("SELECT name, sql FROM sqlite_schema WHERE type = 'index' ORDER BY name").all(), indexesBefore);
+  const detail = await getPublicCourseWithLectures(f.DB, course.id);
+  assert.equal(detail.course.lectureNumberFormat, "Lesson {n}");
+  assert.equal(detail.course.lectureCount, 1);
+  assert.equal(detail.lectures[0].materials[0].id, "migration-pdf");
 });
 
 test("course format saves free text, keeps omitted updates, and resets an explicit blank", async (t) => {
@@ -169,31 +239,33 @@ test("invalid number formats are rejected before saving a course", async (t) => 
   assert.equal(boundary.lectureNumberFormat.length, 80);
 });
 
-test("lecture display labels persist in admin and public APIs and reset separately from numeric ordering", async (t) => {
+test("lecture APIs ignore legacy display labels while preserving stored values and numeric ordering", async (t) => {
   const f = fixture(t);
   const course = await addCourse(f, { lectureNumberFormat: "Lesson {n}" });
-  const lecture = await addLecture(f, course.id, { lectureNo: 10, displayLabel: "  導入・前編 A  " });
-  assert.equal(lecture.displayLabel, "導入・前編 A");
+  const lecture = await addLecture(f, course.id, { lectureNo: 10, displayLabel: "旧表示名".repeat(81) });
+  assert.equal(Object.hasOwn(lecture, "displayLabel"), false);
+  assert.equal(f.sqlite.prepare("SELECT display_label FROM lectures WHERE id = ?").get(lecture.id).display_label, "");
   assert.equal(lecture.lectureNo, 10);
   const ordinary = await addLecture(f, course.id, { lectureNo: 2 });
-  assert.equal(ordinary.displayLabel, "");
+  assert.equal(Object.hasOwn(ordinary, "displayLabel"), false);
+  f.sqlite.prepare("UPDATE lectures SET display_label = '既存の互換値' WHERE id = ?").run(lecture.id);
   const publicCourse = await getPublicCourseWithLectures(f.DB, course.id);
   assert.equal(publicCourse.course.totalLectures, 2);
   assert.equal(publicCourse.course.lectureNumberFormat, "Lesson {n}");
-  assert.deepEqual(publicCourse.lectures.map((lecture) => [lecture.lectureNo, lecture.displayLabel]), [[2, ""], [10, "導入・前編 A"]]);
+  assert.deepEqual(publicCourse.lectures.map((lecture) => lecture.lectureNo), [2, 10]);
+  assert.ok(publicCourse.lectures.every((lecture) => !Object.hasOwn(lecture, "displayLabel")));
   const admin = await listLecturesWithMaterials(f.DB);
-  assert.equal(admin.lectures.find((row) => row.id === lecture.id).displayLabel, lecture.displayLabel);
+  assert.equal(Object.hasOwn(admin.lectures.find((row) => row.id === lecture.id), "displayLabel"), false);
 
   const preserved = await f.invoke(updateLecture, "PUT", { ...lectureInput, id: lecture.id, courseId: course.id, lectureNo: 10, title: "新しいタイトル" });
   assert.equal(preserved.status, 200);
-  assert.equal((await preserved.json()).lecture.displayLabel, lecture.displayLabel);
-  const renamed = await f.invoke(updateLecture, "PUT", { ...lectureInput, id: lecture.id, courseId: course.id, lectureNo: 10, displayLabel: "後編・β" });
-  assert.equal(renamed.status, 200);
-  assert.equal((await renamed.json()).lecture.displayLabel, "後編・β");
-  assert.equal(f.sqlite.prepare("SELECT display_label FROM lectures WHERE id = ?").get(lecture.id).display_label, "後編・β");
-  const reset = await f.invoke(updateLecture, "PUT", { ...lectureInput, id: lecture.id, courseId: course.id, lectureNo: 10, displayLabel: " " });
-  assert.equal(reset.status, 200);
-  assert.equal((await reset.json()).lecture.displayLabel, "");
+  const updated = (await preserved.json()).lecture;
+  assert.equal(updated.title, "新しいタイトル");
+  assert.equal(Object.hasOwn(updated, "displayLabel"), false);
+  const ignored = await f.invoke(updateLecture, "PUT", { ...lectureInput, id: lecture.id, courseId: course.id, lectureNo: 10, displayLabel: " " });
+  assert.equal(ignored.status, 200);
+  assert.equal(Object.hasOwn((await ignored.json()).lecture, "displayLabel"), false);
+  assert.equal(f.sqlite.prepare("SELECT display_label FROM lectures WHERE id = ?").get(lecture.id).display_label, "既存の互換値");
 });
 
 test("moving lectures changes both courses' live counts without changing archived rows", async (t) => {
@@ -230,8 +302,5 @@ test("lecture ordering stays a positive integer and has localized validation and
   const conflict = await f.invoke(createLecture, "POST", { ...lectureInput, courseId: course.id });
   assert.equal(conflict.status, 409);
   assert.match((await conflict.json()).error, /同じ並び順/);
-  const tooLong = await f.invoke(createLecture, "POST", { ...lectureInput, courseId: course.id, lectureNo: 2, displayLabel: "a".repeat(81) });
-  assert.equal(tooLong.status, 400);
-  assert.match((await tooLong.json()).error, /80/);
   assert.equal((await getCourse(f.DB, course.id)).totalLectures, 1);
 });

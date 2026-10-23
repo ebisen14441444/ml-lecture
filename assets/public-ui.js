@@ -35,19 +35,15 @@ export async function fetchPublicJson(url, { timeoutMs = 15000 } = {}) {
 }
 
 export function courseLabels(course) {
-  const period = course.startDate && course.endDate
-    ? `${course.startDate} 〜 ${course.endDate}`
-    : course.startDate ? `${course.startDate} 〜` : course.endDate ? `〜 ${course.endDate}` : "";
   const lectureCount = course.lectureCount ?? course.totalLectures ?? 0;
   return [
-    period,
+    course.startDate || "",
     `全${lectureCount}回`,
     `資料 ${course.materialCount ?? 0}件`,
   ].filter(Boolean);
 }
 
 export function formatLectureNumber(lecture, course = {}) {
-  if (lecture.displayLabel) return lecture.displayLabel;
   const format = course.lectureNumberFormat || "第{n}回";
   return format.replaceAll("{n}", String(lecture.lectureNo));
 }

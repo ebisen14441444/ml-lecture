@@ -30,16 +30,16 @@ class Element {
   remove() {}
 }
 
-function setup(fetch, storedToken = "") {
+function setup(fetch, storedToken = "", now = "2026-10-23T00:00:00.000Z") {
   const nodes = new Map();
   const get = (id) => {
     if (!nodes.has(id)) nodes.set(id, new Element());
     return nodes.get(id);
   };
   for (const [id, fields] of Object.entries({
-    "course-form": "id year visibility startDate endDate lectureNumberFormat title description href",
-    "lecture-form": "id year courseId lectureDate lectureNo displayLabel title note",
-    "material-form": "id targetType lectureId title materialType visibility file url note",
+    "course-form": "id year visibility startDate lectureNumberFormat title description",
+    "lecture-form": "id year courseId lectureDate lectureNo title note",
+    "material-form": "id targetType courseId lectureId title sourceType visibility file url note",
     "admin-auth-form": "adminToken",
   })) {
     get(id).elements = Object.fromEntries(fields.split(" ").map((name) => [name, new Element("input")]));
@@ -50,6 +50,7 @@ function setup(fetch, storedToken = "") {
   courseForm.elements.lectureNumberFormat.value = courseForm.elements.lectureNumberFormat.defaultValue = "第{n}回";
   for (const [id, name, form, initial] of [
     ["course-select", "courseId", lectureForm, ""],
+    ["material-course-select", "courseId", materialForm, ""],
     ["lecture-select", "lectureId", materialForm, ""],
     ["target-type-select", "targetType", materialForm, "lecture"],
   ]) {
@@ -58,8 +59,9 @@ function setup(fetch, storedToken = "") {
     field.value = field.defaultValue = initial;
     form.elements[name] = field;
   }
-  materialForm.elements.materialType.value = materialForm.elements.materialType.defaultValue = "pdf";
-  materialForm.elements.materialType.append(...["pdf", "url", "notebook"].map((value) => Object.assign(new Element("option"), { value })));
+  materialForm.elements.sourceType.tagName = "select";
+  materialForm.elements.sourceType.value = materialForm.elements.sourceType.defaultValue = "file";
+  materialForm.elements.sourceType.append(...["file", "url"].map((value) => Object.assign(new Element("option"), { value })));
   const body = new Element("body");
   const objectUrls = [];
   const navigations = [];
@@ -68,6 +70,10 @@ function setup(fetch, storedToken = "") {
   class TestURL extends URL {
     static createObjectURL(blob) { objectUrls.push(blob); return "blob:test"; }
     static revokeObjectURL() {}
+  }
+  class TestDate extends Date {
+    constructor(...args) { super(...(args.length ? args : [now])); }
+    static now() { return new Date(now).getTime(); }
   }
   const document = {
     querySelector: (selector) => get(selector.slice(1)), createElement: (tag) => new Element(tag), body,
@@ -80,7 +86,7 @@ function setup(fetch, storedToken = "") {
       constructor(form) { this.form = form; }
       entries() { return Object.entries(this.form.elements).filter(([, field]) => !field.disabled).map(([key, field]) => [key, field.value])[Symbol.iterator](); }
     },
-    fetch, URL: TestURL, setTimeout: (callback) => callback(), confirm: () => true,
+    fetch, URL: TestURL, Date: TestDate, setTimeout: (callback) => callback(), confirm: () => true,
     window: { location: { origin: "https://ml-lecture.com", assign: (url) => navigations.push(url) }, addEventListener: (type, callback) => { windowEvents[type] = callback; } },
   });
   vm.runInContext(source, context);
@@ -92,19 +98,101 @@ const course = { id: "course-new", year: "2026", title: "New course", visibility
 const submit = (form) => form.listeners.submit({ preventDefault() {} });
 const descendants = (element) => [element, ...element.children.flatMap(descendants)];
 
-test("admin forms expose lecture labels and explain automatic lecture counts", () => {
+test("admin forms configure course numbering without individual labels or redundant explanations", () => {
   const html = readFileSync(new URL("../register-6f2a9c/index.html", import.meta.url), "utf8");
   assert.doesNotMatch(html, /name="totalLectures"/);
-  assert.match(html, /講義数は、この講習会に登録した講義から自動で集計/);
+  assert.doesNotMatch(html, /name="endDate"|name="href"|name="materialType"/);
+  assert.match(html, /name="sourceType"/);
+  assert.match(html, /id="material-course-select"/);
+  assert.doesNotMatch(html, /講義数は、この講習会に登録した講義から自動で集計/);
   assert.match(html, /name="lectureNumberFormat"[^>]*value="第\{n\}回"/);
-  assert.match(html, /epoch\{n\}、layer\{n\}/);
+  assert.match(html, /placeholder="例: 第\{n\}回、epoch\{n\}"/);
   assert.match(html, /<span>並び順<\/span>/);
-  assert.match(html, /name="displayLabel"/);
-  assert.match(html, /空欄の場合は講習会の表示形式に従います/);
+  assert.doesNotMatch(html, /name="displayLabel"|個別の表示名|空欄の場合は講習会の表示形式に従います/);
+  assert.doesNotMatch(html, /lecture-number-format-help|lecture-display-label-help/);
   assert.match(html, /<script type="module" src="\.\/register\.js/);
 });
 
-test("course formats and individual labels agree in lecture cards and material choices", async () => {
+test("new courses default to the current JST year and editing preserves the stored year", () => {
+  const beforeNewYear = setup(async () => json({}), "", "2026-12-31T14:59:59.000Z");
+  assert.equal(beforeNewYear.courseForm.elements.year.value, "2026");
+  const ui = setup(async () => json({}), "", "2026-12-31T15:00:00.000Z");
+  assert.equal(ui.courseForm.elements.year.value, "2027");
+  vm.runInContext('editCourse({ id: "old-course", year: "2024", startDate: "2024-06-01", endDate: "2024-07-01", href: "/years/2024/" })', ui.context);
+  assert.equal(ui.courseForm.elements.year.value, "2024");
+  assert.equal(ui.courseForm.elements.startDate.value, "2024-06-01");
+  assert.equal(vm.runInContext('formatCoursePeriod({ startDate: "2024-06-01", endDate: "2024-07-01" })', ui.context), "2024-06-01");
+  vm.runInContext("resetCourseForm()", ui.context);
+  assert.equal(ui.courseForm.elements.year.value, "2027");
+});
+
+test("material course selection filters lectures, clears a different course selection and restores editing targets", async () => {
+  const secondCourse = { ...course, id: "second-course" };
+  const lectureRows = [
+    { id: "first-lecture", courseId: course.id, year: "2026", lectureNo: 1, materials: [] },
+    { id: "archive", courseId: course.id, year: "2026", lectureNo: 0, materials: [] },
+    { id: "second-lecture", courseId: secondCourse.id, year: "2026", lectureNo: 1, materials: [] },
+  ];
+  const ui = setup(async (url) => json(url === "/api/courses"
+    ? { courses: [course, secondCourse] }
+    : { lectures: lectureRows, supplementalMaterials: [] }));
+  await vm.runInContext("loadData()", ui.context);
+  const courseSelect = ui.get("material-course-select");
+  const lectureSelect = ui.get("lecture-select");
+  assert.equal(lectureSelect.disabled, true);
+  assert.deepEqual(lectureSelect.options.map((option) => option.value), [""]);
+  courseSelect.value = course.id;
+  courseSelect.listeners.change();
+  assert.equal(lectureSelect.disabled, false);
+  assert.deepEqual(lectureSelect.options.map((option) => option.value), ["", "first-lecture", "archive"]);
+  lectureSelect.value = "first-lecture";
+  courseSelect.value = secondCourse.id;
+  courseSelect.listeners.change();
+  assert.equal(lectureSelect.value, "");
+  assert.deepEqual(lectureSelect.options.map((option) => option.value), ["", "second-lecture"]);
+  vm.runInContext('editMaterial({ id: "file-1", lectureId: "first-lecture", materialType: "pdf" }, "lecture")', ui.context);
+  assert.equal(courseSelect.value, course.id);
+  assert.equal(lectureSelect.value, "first-lecture");
+
+  ui.get("target-type-select").value = "supplement";
+  ui.get("target-type-select").listeners.change();
+  for (const [select, fieldId] of [[courseSelect, "material-course-field"], [lectureSelect, "material-lecture-field"]]) {
+    assert.equal(select.disabled, true);
+    assert.equal(select.required, false);
+    assert.equal(ui.get(fieldId).hidden, true);
+  }
+  const payload = vm.runInContext("Object.fromEntries(new FormData(materialForm).entries())", ui.context);
+  assert.equal(Object.hasOwn(payload, "courseId"), false);
+  assert.equal(Object.hasOwn(payload, "lectureId"), false);
+});
+
+test("file and URL registration send their source without a manual material type", async (t) => {
+  for (const sourceType of ["file", "url"]) {
+    await t.test(sourceType, async () => {
+      let payload;
+      const ui = setup(async (url, options = {}) => {
+        if (options.method) payload = Object.fromEntries(options.body.entries());
+        return json(url === "/api/courses" ? { courses: [] } : { lectures: [], supplementalMaterials: [] });
+      });
+      ui.get("target-type-select").value = "supplement";
+      ui.get("target-type-select").listeners.change();
+      ui.materialForm.elements.sourceType.value = sourceType;
+      ui.materialForm.elements.sourceType.listeners.change();
+      ui.materialForm.elements.title.value = "Sample material";
+      ui.materialForm.elements.file.value = "slides.pptx";
+      ui.materialForm.elements.url.value = "https://example.com/slides";
+      await submit(ui.materialForm);
+      assert.equal(payload.sourceType, sourceType);
+      assert.equal(Object.hasOwn(payload, "materialType"), false);
+      assert.equal(Object.hasOwn(payload, "courseId"), false);
+      assert.equal(Object.hasOwn(payload, "lectureId"), false);
+      assert.equal(Object.hasOwn(payload, "file"), sourceType === "file");
+      assert.equal(Object.hasOwn(payload, "url"), sourceType === "url");
+    });
+  }
+});
+
+test("course numbering consistently overrides legacy individual labels in cards and material choices", async () => {
   const customCourse = { ...course, title: "Epoch course", lectureNumberFormat: "epoch{n}", totalLectures: 99, lectureCount: 99 };
   const legacyCourse = { ...course, id: "legacy", title: "Legacy" };
   const lectureRows = [
@@ -119,13 +207,20 @@ test("course formats and individual labels agree in lecture cards and material c
   await vm.runInContext("loadData()", ui.context);
   const titles = descendants(ui.get("registered-lectures")).filter((node) => node.tagName === "h3").map((node) => node.textContent);
   assert.ok(titles.includes("2026年度 epoch1 Basics"));
-  assert.ok(titles.includes("2026年度 特別講義 Notes"));
+  assert.ok(titles.includes("2026年度 epoch2 Notes"));
+  assert.ok(titles.every((title) => !title.includes("特別講義")));
   assert.ok(titles.includes("2026年度 第3回 Intro"));
+  ui.get("material-course-select").value = course.id;
+  ui.get("material-course-select").listeners.change();
   const choices = ui.get("lecture-select").options.map((node) => node.textContent);
-  assert.ok(choices.includes("Epoch course epoch1 Basics"));
-  assert.ok(choices.includes("Epoch course 特別講義 Notes"));
-  assert.ok(choices.includes("Epoch course アーカイブ資料"));
-  assert.ok(choices.includes("Legacy 第3回 Intro"));
+  assert.ok(choices.includes("epoch1 Basics"));
+  assert.ok(choices.includes("epoch2 Notes"));
+  assert.ok(choices.every((choice) => !choice.includes("特別講義")));
+  assert.ok(choices.includes("アーカイブ資料"));
+  assert.ok(!choices.includes("第3回 Intro"));
+  ui.get("material-course-select").value = legacyCourse.id;
+  ui.get("material-course-select").listeners.change();
+  assert.ok(ui.get("lecture-select").options.some((node) => node.textContent === "第3回 Intro"));
   const courseMetadata = descendants(ui.get("registered-courses")).map((node) => node.textContent || "").join("\n");
   assert.match(courseMetadata, /講義 2件/);
   assert.doesNotMatch(courseMetadata, /99/);
@@ -152,6 +247,8 @@ test("course format editing saves the format without a manual total and reset re
   assert.equal(writes[0].method, "PUT");
   assert.equal(writes[0].payload.lectureNumberFormat, "layer{n}");
   assert.equal(Object.hasOwn(writes[0].payload, "totalLectures"), false);
+  assert.equal(Object.hasOwn(writes[0].payload, "endDate"), false);
+  assert.equal(Object.hasOwn(writes[0].payload, "href"), false);
   assert.equal(ui.courseForm.elements.lectureNumberFormat.value, "第{n}回");
   assert.equal(ui.get("course-select").value, course.id);
   assert.equal(ui.lectureForm.elements.lectureNo.value, "1");
@@ -181,22 +278,20 @@ test("lecture creation retains its course, suggests the next order and counts sa
   ui.get("course-select").value = course.id;
   ui.get("course-select").listeners.change();
   assert.equal(ui.lectureForm.elements.lectureNo.value, "6");
-  ui.lectureForm.elements.displayLabel.value = "特別講義";
   ui.lectureForm.elements.title.value = "Extra";
   await submit(ui.lectureForm);
   assert.equal(writes[0].url, "/api/lectures");
   assert.equal(writes[0].payload.lectureNo, "6");
-  assert.equal(writes[0].payload.displayLabel, "特別講義");
+  assert.equal(Object.hasOwn(writes[0].payload, "displayLabel"), false);
   assert.equal(ui.get("course-select").value, course.id);
   assert.equal(ui.lectureForm.elements.lectureNo.value, "7");
-  assert.equal(ui.lectureForm.elements.displayLabel.value, "");
   assert.equal(ui.lectureForm.elements.title.value, "");
   const labels = descendants(ui.get("registered-courses")).map((node) => node.textContent || "").join("\n");
   assert.match(labels, /講義 3件/);
   assert.match(ui.get("lecture-message").textContent, /講義を作成しました.*一覧の再取得に失敗/);
 });
 
-test("lecture edits and failed saves preserve order and labels while a new lecture starts with its course next order", async () => {
+test("lecture edits and failed saves preserve order while a new lecture starts with its course next order", async () => {
   const secondCourse = { ...course, id: "second-course" };
   const existing = { id: "existing", courseId: course.id, year: "2026", lectureNo: 2, displayLabel: "個別名", materials: [] };
   const ui = setup(async (url, options = {}) => options.method
@@ -205,20 +300,17 @@ test("lecture edits and failed saves preserve order and labels while a new lectu
   await vm.runInContext("loadData()", ui.context);
   ui.context.fixtureLecture = existing;
   vm.runInContext("editLecture(fixtureLecture)", ui.context);
-  assert.equal(ui.lectureForm.elements.displayLabel.value, "個別名");
+  assert.equal(Object.hasOwn(ui.lectureForm.elements, "displayLabel"), false);
   ui.lectureForm.elements.lectureNo.value = "9";
-  ui.lectureForm.elements.displayLabel.value = "変更した個別名";
   ui.get("course-select").value = secondCourse.id;
   ui.get("course-select").listeners.change();
   assert.equal(ui.lectureForm.elements.lectureNo.value, "9");
   await submit(ui.lectureForm);
   assert.equal(ui.lectureForm.elements.id.value, existing.id);
   assert.equal(ui.lectureForm.elements.lectureNo.value, "9");
-  assert.equal(ui.lectureForm.elements.displayLabel.value, "変更した個別名");
   vm.runInContext("resetLectureForm()", ui.context);
   assert.equal(ui.get("course-select").value, secondCourse.id);
   assert.equal(ui.lectureForm.elements.lectureNo.value, "1");
-  assert.equal(ui.lectureForm.elements.displayLabel.value, "");
 });
 
 test("admin lecture listing includes course archives with their PDFs and keeps supplements separate", async () => {
@@ -258,14 +350,14 @@ test("archive cards offer material registration without editing a lecture number
   const cards = nodes.filter((node) => node.className === "lecture-card");
   assert.deepEqual(descendants(cards[0]).filter((node) => node.tagName === "button").map((node) => node.textContent), ["資料を追加"]);
   assert.deepEqual(descendants(cards[1]).filter((node) => node.tagName === "button").map((node) => node.textContent), ["編集"]);
-  const option = ui.get("lecture-select").options.find((item) => item.value === archive.id);
-  assert.equal(option.textContent, "New course アーカイブ資料");
-
   vm.runInContext('editMaterial({ id: "old-file", materialType: "pdf" }, "supplement")', ui.context);
   nodes.find((node) => node.textContent === "資料を追加").listeners.click();
   assert.equal(ui.materialForm.elements.id.value, "");
   assert.equal(ui.get("target-type-select").value, "lecture");
+  assert.equal(ui.get("material-course-select").value, course.id);
   assert.equal(ui.get("lecture-select").value, archive.id);
+  const option = ui.get("lecture-select").options.find((item) => item.value === archive.id);
+  assert.equal(option.textContent, "アーカイブ資料");
   assert.equal(ui.get("lecture-select").disabled, false);
   assert.equal(ui.get("material-lecture-field").hidden, false);
   assert.equal(ui.get("material-delete-button").hidden, true);
@@ -300,6 +392,9 @@ test("archive PDF visibility edits and deletion retain the existing material API
   assert.equal(writes[0].method, "PUT");
   assert.equal(writes[0].payload.id, material.id);
   assert.equal(writes[0].payload.lectureId, archive.id);
+  assert.equal(writes[0].payload.courseId, course.id);
+  assert.equal(writes[0].payload.sourceType, "file");
+  assert.equal(Object.hasOwn(writes[0].payload, "materialType"), false);
   assert.equal(writes[0].payload.targetType, "lecture");
   assert.equal(writes[0].payload.visibility, "unlisted");
 
@@ -356,14 +451,28 @@ test("failed writes retain form inputs and release the busy state", async () => 
   assert.equal(ui.get("admin-panel").inert, false);
 });
 
-test("material editing prevents unsupported URL/file conversion and reset restores choices", () => {
+test("material editing locks the source and file replacement while reset restores file and URL registration", () => {
   const ui = setup(async () => json({}));
   vm.runInContext('editMaterial({ id: "file-1", title: "File", materialType: "pdf" }, "supplement")', ui.context);
-  const options = ui.materialForm.elements.materialType.options;
-  assert.equal(options.find((option) => option.value === "url").disabled, true);
-  assert.equal(options.find((option) => option.value === "pdf").disabled, false);
+  const sourceType = ui.materialForm.elements.sourceType;
+  assert.equal(sourceType.value, "file");
+  assert.equal(sourceType.disabled, true);
+  assert.equal(ui.materialForm.elements.file.disabled, true);
+  assert.equal(ui.get("material-file-field").hidden, true);
   vm.runInContext("resetMaterialForm()", ui.context);
-  assert.ok(options.every((option) => !option.disabled));
+  assert.equal(sourceType.disabled, false);
+  assert.equal(sourceType.value, "file");
+  assert.equal(ui.materialForm.elements.file.disabled, false);
+  assert.equal(ui.materialForm.elements.file.required, true);
+  sourceType.value = "url";
+  sourceType.listeners.change();
+  assert.equal(ui.materialForm.elements.file.disabled, true);
+  assert.equal(ui.materialForm.elements.url.disabled, false);
+  assert.equal(ui.materialForm.elements.url.required, true);
+  vm.runInContext('editMaterial({ id: "url-1", title: "URL", externalUrl: "https://example.com" }, "supplement")', ui.context);
+  assert.equal(sourceType.value, "url");
+  assert.equal(sourceType.disabled, true);
+  assert.equal(ui.materialForm.elements.url.value, "https://example.com");
 });
 
 test("private file download sends admin headers without following redirects", async () => {
@@ -416,10 +525,15 @@ test("material save refreshes course material counts while retaining its selecte
     if (options.method) return json({ lectures: [lecture], supplementalMaterials: [] });
     return json(url === "/api/courses" ? { courses: [{ ...course, materialCount: 1 }] } : { lectures: [lecture], supplementalMaterials: [] });
   });
+  await vm.runInContext("loadData()", ui.context);
+  requests.length = 0;
+  ui.get("material-course-select").value = course.id;
+  ui.get("material-course-select").listeners.change();
   ui.get("lecture-select").value = "lecture-1";
   await submit(ui.materialForm);
   assert.deepEqual(requests, ["/api/materials", "/api/courses", "/api/lectures"]);
   assert.equal(vm.runInContext("courses[0].materialCount", ui.context), 1);
+  assert.equal(ui.get("material-course-select").value, course.id);
   assert.equal(ui.get("lecture-select").value, "lecture-1");
 });
 

@@ -11,9 +11,7 @@ function normalizeCourse(payload, existing = {}) {
   const year = cleanText(payload.year, 12);
   const title = cleanText(payload.title, 120);
   const description = cleanText(payload.description, 400);
-  const href = cleanText(payload.href, 2048);
   const startDate = cleanText(payload.startDate, 32);
-  const endDate = cleanText(payload.endDate, 32);
   const lectureNumberFormat = String(payload.lectureNumberFormat ?? existing.lecture_number_format ?? "").trim() || "第{n}回";
   const visibility = cleanText(payload.visibility, 16) || "public";
 
@@ -29,21 +27,11 @@ function normalizeCourse(payload, existing = {}) {
   if (lectureNumberFormat.length > 80 || !lectureNumberFormat.includes("{n}")) {
     throw new Error("番号の表示形式は {n} を含む 80 文字以内で入力してください。");
   }
-  if (!startDate || !endDate) {
-    throw new Error("実施期間を入力してください。");
-  }
-  if (startDate > endDate) {
-    throw new Error("実施期間の終了日は開始日以降にしてください。");
-  }
-  if (href) {
-    try {
-      new URL(href, "https://ml-lecture.pages.dev");
-    } catch {
-      throw new Error("リンク先の形式を確認してください。");
-    }
+  if (!startDate) {
+    throw new Error("実施開始日を入力してください。");
   }
 
-  return { year, title, description, href, startDate, endDate, lectureNumberFormat, visibility };
+  return { year, title, description, startDate, lectureNumberFormat, visibility };
 }
 
 export async function onRequestGet({ env, request, data }) {
@@ -73,18 +61,17 @@ export async function onRequestPost({ env, request, data }) {
 
     await env.DB.prepare(
       `INSERT INTO courses
-        (id, year, title, description, href, start_date, end_date, lecture_number_format,
+        (id, year, title, description, href, start_date, lecture_number_format,
          visibility, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
       .bind(
         id,
         course.year,
         course.title,
         course.description,
-        course.href,
+        "",
         course.startDate,
-        course.endDate,
         course.lectureNumberFormat,
         course.visibility,
         now,
@@ -128,17 +115,15 @@ export async function onRequestPut({ env, request, data }) {
 
     await env.DB.prepare(
       `UPDATE courses
-       SET year = ?, title = ?, description = ?, href = ?, start_date = ?,
-           end_date = ?, lecture_number_format = ?, visibility = ?, updated_at = ?
+       SET year = ?, title = ?, description = ?, start_date = ?,
+           lecture_number_format = ?, visibility = ?, updated_at = ?
        WHERE id = ?`
     )
       .bind(
         course.year,
         course.title,
         course.description,
-        course.href,
         course.startDate,
-        course.endDate,
         course.lectureNumberFormat,
         course.visibility,
         now,

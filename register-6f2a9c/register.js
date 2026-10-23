@@ -15,6 +15,8 @@ const courseMessage = document.querySelector("#course-message");
 const lectureMessage = document.querySelector("#lecture-message");
 const materialMessage = document.querySelector("#material-message");
 const courseSelect = document.querySelector("#course-select");
+const materialCourseSelect = document.querySelector("#material-course-select");
+const materialCourseField = document.querySelector("#material-course-field");
 const lectureSelect = document.querySelector("#lecture-select");
 const materialLectureField = document.querySelector("#material-lecture-field");
 const targetTypeSelect = document.querySelector("#target-type-select");
@@ -24,7 +26,7 @@ const supplementList = document.querySelector("#registered-supplements");
 const courseCount = document.querySelector("#course-count");
 const lectureCount = document.querySelector("#lecture-count");
 const supplementCount = document.querySelector("#supplement-count");
-const materialTypeSelect = materialForm.elements.materialType;
+const sourceTypeSelect = materialForm.elements.sourceType;
 const materialFileField = document.querySelector("#material-file-field");
 const materialFileInput = materialForm.elements.file;
 const materialUrlField = document.querySelector("#material-url-field");
@@ -106,10 +108,7 @@ function formatCourseLabel(course) {
 }
 
 function formatCoursePeriod(course) {
-  if (course.startDate && course.endDate) {
-    return `${course.startDate} - ${course.endDate}`;
-  }
-  return "";
+  return course.startDate || "";
 }
 
 function isArchiveLecture(lecture) {
@@ -124,9 +123,8 @@ function formatLectureLabel(lecture) {
 
 function formatMaterialLectureOption(lecture) {
   const course = courses.find((item) => item.id === lecture.courseId);
-  const courseTitle = course?.title || `${lecture.year}年度講習会`;
-  if (isArchiveLecture(lecture)) return `${courseTitle} アーカイブ資料`;
-  return `${courseTitle} ${formatLectureTitle(lecture, course)}`;
+  if (isArchiveLecture(lecture)) return "アーカイブ資料";
+  return formatLectureTitle(lecture, course);
 }
 
 function formatFileSize(bytes) {
@@ -156,23 +154,25 @@ function scrollToForm(form) {
 }
 
 function renderCourseOptions() {
-  const selected = courseSelect.value;
-  courseSelect.replaceChildren();
+  for (const select of [courseSelect, materialCourseSelect]) {
+    const selected = select.value;
+    select.replaceChildren();
 
-  const placeholder = document.createElement("option");
-  placeholder.value = "";
-  placeholder.textContent = "講習会を選択";
-  courseSelect.append(placeholder);
+    const placeholder = document.createElement("option");
+    placeholder.value = "";
+    placeholder.textContent = "講習会を選択";
+    select.append(placeholder);
 
-  for (const course of courses) {
-    const option = document.createElement("option");
-    option.value = course.id;
-    option.textContent = formatCourseLabel(course);
-    courseSelect.append(option);
-  }
+    for (const course of courses) {
+      const option = document.createElement("option");
+      option.value = course.id;
+      option.textContent = formatCourseLabel(course);
+      select.append(option);
+    }
 
-  if (courses.some((course) => course.id === selected)) {
-    courseSelect.value = selected;
+    if (courses.some((course) => course.id === selected)) {
+      select.value = selected;
+    }
   }
 }
 
@@ -185,16 +185,18 @@ function renderLectureOptions() {
   placeholder.textContent = "講義・アーカイブを選択";
   lectureSelect.append(placeholder);
 
-  for (const lecture of lectures) {
+  const courseLectures = lectures.filter((lecture) => lecture.courseId === materialCourseSelect.value);
+  for (const lecture of courseLectures) {
     const option = document.createElement("option");
     option.value = lecture.id;
     option.textContent = formatMaterialLectureOption(lecture);
     lectureSelect.append(option);
   }
 
-  if (lectures.some((lecture) => lecture.id === selected)) {
+  if (courseLectures.some((lecture) => lecture.id === selected)) {
     lectureSelect.value = selected;
   }
+  lectureSelect.disabled = targetTypeSelect.value === "supplement" || !materialCourseSelect.value;
 }
 
 function updateCourseFormMode() {
@@ -217,16 +219,14 @@ function updateMaterialFormMode() {
   materialSubmitButton.textContent = isEditing ? "資料を更新" : "資料を登録";
   materialResetButton.hidden = !isEditing;
   materialDeleteButton.hidden = !isEditing;
-  for (const option of materialTypeSelect.options) {
-    option.disabled = isEditing &&
-      ((option.value === "url") !== (materialForm.dataset.sourceType === "url"));
-  }
+  sourceTypeSelect.disabled = isEditing;
   updateMaterialInputMode();
 }
 
 function resetCourseForm() {
   courseForm.reset();
   courseForm.elements.id.value = "";
+  courseForm.elements.year.value = new Intl.DateTimeFormat("en", { timeZone: "Asia/Tokyo", year: "numeric" }).format(new Date());
   setMessage(courseMessage, "");
   updateCourseFormMode();
 }
@@ -248,7 +248,6 @@ function resetLectureForm() {
 function resetMaterialForm() {
   materialForm.reset();
   materialForm.elements.id.value = "";
-  delete materialForm.dataset.sourceType;
   setMessage(materialMessage, "");
   updateTargetTypeMode();
   updateMaterialFormMode();
@@ -259,11 +258,9 @@ function editCourse(course) {
   courseForm.elements.year.value = course.year || "";
   courseForm.elements.visibility.value = course.visibility || "public";
   courseForm.elements.startDate.value = course.startDate || "";
-  courseForm.elements.endDate.value = course.endDate || "";
   courseForm.elements.lectureNumberFormat.value = course.lectureNumberFormat || "第{n}回";
   courseForm.elements.title.value = course.title || "";
   courseForm.elements.description.value = course.description || "";
-  courseForm.elements.href.value = course.href || "";
   setMessage(courseMessage, "編集中です。");
   updateCourseFormMode();
   scrollToForm(courseForm);
@@ -275,7 +272,6 @@ function editLecture(lecture) {
   lectureForm.elements.year.value = lecture.year || "";
   lectureForm.elements.lectureDate.value = lecture.lectureDate || "";
   lectureForm.elements.lectureNo.value = lecture.lectureNo || "";
-  lectureForm.elements.displayLabel.value = lecture.displayLabel || "";
   lectureForm.elements.title.value = lecture.title || "";
   lectureForm.elements.note.value = lecture.note || "";
   setMessage(lectureMessage, "編集中です。");
@@ -285,15 +281,17 @@ function editLecture(lecture) {
 
 function editMaterial(material, targetType) {
   materialForm.elements.id.value = material.id;
-  materialForm.dataset.sourceType = material.externalUrl ? "url" : "file";
+  sourceTypeSelect.value = material.externalUrl ? "url" : "file";
   targetTypeSelect.value = targetType;
+  const lecture = lectures.find((item) => item.id === material.lectureId);
+  materialCourseSelect.value = targetType === "lecture" ? lecture?.courseId || "" : "";
+  renderLectureOptions();
   lectureSelect.value = targetType === "lecture" ? material.lectureId : "";
   materialForm.elements.title.value = material.title || "";
-  materialTypeSelect.value = material.materialType || "other";
   materialForm.elements.visibility.value = material.visibility || "unlisted";
   materialUrlInput.value = material.externalUrl || "";
   materialForm.elements.note.value = material.note || "";
-  setMessage(materialMessage, "編集中です。ファイルの差し替えやURL・ファイル間の変更は新規登録してください。");
+  setMessage(materialMessage, "編集中です。");
   updateTargetTypeMode();
   updateMaterialFormMode();
   scrollToForm(materialForm);
@@ -446,6 +444,8 @@ function createLectureCard(lecture) {
     actions.append(createEditButton("資料を追加", () => {
       resetMaterialForm();
       targetTypeSelect.value = "lecture";
+      materialCourseSelect.value = lecture.courseId;
+      renderLectureOptions();
       lectureSelect.value = lecture.id;
       updateTargetTypeMode();
       scrollToForm(materialForm);
@@ -616,13 +616,16 @@ function render() {
 function updateTargetTypeMode() {
   const isSupplement = targetTypeSelect.value === "supplement";
 
+  materialCourseSelect.required = !isSupplement;
+  materialCourseSelect.disabled = isSupplement;
+  materialCourseField.hidden = isSupplement;
   lectureSelect.required = !isSupplement;
-  lectureSelect.disabled = isSupplement;
   materialLectureField.hidden = isSupplement;
+  renderLectureOptions();
 }
 
 function updateMaterialInputMode() {
-  const isUrl = materialTypeSelect.value === "url";
+  const isUrl = sourceTypeSelect.value === "url";
   const isEditing = Boolean(materialForm.elements.id.value);
 
   materialFileField.hidden = isUrl || isEditing;
@@ -742,7 +745,10 @@ lectureForm.addEventListener("submit", async (event) => {
     }];
     resetLectureForm();
     render();
-    if (!lectureSelect.value && !materialForm.elements.id.value) {
+    if (!lectureSelect.value && !materialForm.elements.id.value &&
+        (!materialCourseSelect.value || materialCourseSelect.value === result.lecture.courseId)) {
+      materialCourseSelect.value = result.lecture.courseId;
+      renderLectureOptions();
       lectureSelect.value = result.lecture.id;
     }
     await refreshAfterSave(lectureMessage, isEditing ? "講義を更新しました。" : "講義を作成しました。");
@@ -763,7 +769,7 @@ materialForm.addEventListener("submit", async (event) => {
     materialMessage,
     isEditing
       ? "更新しています..."
-      : materialTypeSelect.value === "url"
+      : sourceTypeSelect.value === "url"
         ? "登録しています..."
         : "アップロードしています..."
   );
@@ -771,6 +777,7 @@ materialForm.addEventListener("submit", async (event) => {
   try {
     if (isEditing) {
       const payload = Object.fromEntries(new FormData(materialForm).entries());
+      payload.sourceType = sourceTypeSelect.value;
       const result = await sendJson("/api/materials", "PUT", payload);
       resetMaterialForm();
       lectures = result.lectures || [];
@@ -787,13 +794,16 @@ materialForm.addEventListener("submit", async (event) => {
     });
     const result = await readApiResponse(response, version);
 
+    const selectedCourseId = materialCourseSelect.value;
     const selectedLectureId = materialForm.elements.lectureId.value;
     const selectedTargetType = materialForm.elements.targetType.value;
     resetMaterialForm();
     targetTypeSelect.value = selectedTargetType;
+    materialCourseSelect.value = selectedCourseId;
+    lectures = result.lectures || [];
+    renderLectureOptions();
     lectureSelect.value = selectedLectureId;
     updateTargetTypeMode();
-    lectures = result.lectures || [];
     supplementalMaterials = result.supplementalMaterials || [];
     render();
     await refreshAfterSave(materialMessage, "資料を登録しました。");
@@ -837,8 +847,9 @@ materialDeleteButton.addEventListener("click", async () => {
     finishOperation(version);
   }
 });
-materialTypeSelect.addEventListener("change", updateMaterialInputMode);
+sourceTypeSelect.addEventListener("change", updateMaterialInputMode);
 targetTypeSelect.addEventListener("change", updateTargetTypeMode);
+materialCourseSelect.addEventListener("change", renderLectureOptions);
 
 courseSelect.addEventListener("change", () => {
   lectureForm.elements.year.value = selectedCourseYear(courseSelect.value);
@@ -897,7 +908,7 @@ window.addEventListener("pageshow", (event) => {
   if (event.persisted) closeAdminAccess();
 });
 
-updateCourseFormMode();
+resetCourseForm();
 updateLectureFormMode();
 updateMaterialFormMode();
 updateTargetTypeMode();

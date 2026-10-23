@@ -68,17 +68,10 @@
               </select>
             </label>
           </div>
-          <div class="form-grid">
-            <label>
-              <span>実施開始日</span>
-              <input name="startDate" type="date" required>
-            </label>
-            <label>
-              <span>実施終了日</span>
-              <input name="endDate" type="date" required>
-            </label>
-          </div>
-          <p class="section-note">講義数は、この講習会に登録した講義から自動で集計します。</p>
+          <label>
+            <span>実施開始日</span>
+            <input name="startDate" type="date" required>
+          </label>
           <label>
             <span>講習会名</span>
             <input name="title" autocomplete="off" maxlength="120" placeholder="2026機械学習講習会" required>
@@ -89,12 +82,7 @@
           </label>
           <label>
             <span>講義番号の表示形式</span>
-            <input name="lectureNumberFormat" autocomplete="off" maxlength="80" value="第{n}回" placeholder="第{n}回" pattern=".*\{n\}.*" title="{n} を含む表示形式を入力してください。" aria-describedby="lecture-number-format-help" required>
-          </label>
-          <p class="section-note" id="lecture-number-format-help">表示形式には {n} を含めてください。{n} を講義の並び順の番号に置き換えます。例: 第{n}回、epoch{n}、layer{n}</p>
-          <label>
-            <span>リンク先</span>
-            <input name="href" autocomplete="off" maxlength="2048" placeholder="/years/2026/">
+            <input name="lectureNumberFormat" autocomplete="off" maxlength="80" value="第{n}回" placeholder="例: 第{n}回、epoch{n}" pattern=".*\{n\}.*" title="{n} を含む表示形式を入力してください。" required>
           </label>
           <div class="form-actions">
             <button class="primary-button" type="submit" id="course-submit-button">講習会を作成</button>
@@ -126,11 +114,6 @@
             </label>
           </div>
           <label>
-            <span>個別の表示名（任意）</span>
-            <input name="displayLabel" autocomplete="off" maxlength="80" placeholder="例: 特別講義" aria-describedby="lecture-display-label-help">
-          </label>
-          <p class="section-note" id="lecture-display-label-help">空欄の場合は講習会の表示形式に従います。入力すると、この講義だけ番号の代わりに表示します。</p>
-          <label>
             <span>講義タイトル</span>
             <input name="title" autocomplete="off" maxlength="120" placeholder="空でもOK">
           </label>
@@ -157,6 +140,12 @@
               <option value="supplement">事前準備・補足資料</option>
             </select>
           </label>
+          <label id="material-course-field">
+            <span>紐づける講習会</span>
+            <select name="courseId" id="material-course-select" required>
+              <option value="">講習会を選択</option>
+            </select>
+          </label>
           <label id="material-lecture-field">
             <span>紐づける講義・アーカイブ</span>
             <select name="lectureId" id="lecture-select" required>
@@ -169,14 +158,10 @@
           </label>
           <div class="form-grid">
             <label>
-              <span>資料種別</span>
-              <select name="materialType">
-                <option value="pdf">PDF</option>
-                <option value="ppt">PPT</option>
-                <option value="pptx">PPTX</option>
-                <option value="notebook">Notebook</option>
+              <span>登録方法</span>
+              <select name="sourceType">
+                <option value="file">ファイル</option>
                 <option value="url">URL</option>
-                <option value="other">Other</option>
               </select>
             </label>
             <label>
@@ -249,6 +234,6 @@
     </div>
   </footer>
 
-  <script type="module" src="./register.js?v=20261023-lecture-labels"></script>
+  <script type="module" src="./register.js?v=20261023-material-registration"></script>
 </body>
 </html>

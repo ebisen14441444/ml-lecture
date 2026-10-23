@@ -39,9 +39,9 @@ test("stalled requests are aborted so users can retry", async (t) => {
   await assert.rejects(fetchPublicJson("/api/public/courses", { timeoutMs: 10 }), /読み込みに時間/);
 });
 
-test("course metadata keeps partial dates and renders counts in Japanese", () => {
-  assert.deepEqual(courseLabels({ startDate: "2026-09-14", lectureCount: 1, materialCount: 0 }), [
-    "2026-09-14 〜", "全1回", "資料 0件",
+test("course metadata shows the start date and counts without a legacy end date", () => {
+  assert.deepEqual(courseLabels({ startDate: "2026-09-14", endDate: "2026-12-01", lectureCount: 1, materialCount: 0 }), [
+    "2026-09-14", "全1回", "資料 0件",
   ]);
 });
 
@@ -54,12 +54,12 @@ test("course totals use registered lectures, including zero, instead of the form
   ]);
 });
 
-test("lecture numbers support course formats, per-lecture overrides and existing defaults", () => {
+test("lecture numbers use one course format even when legacy individual labels exist", () => {
   const lecture = { lectureNo: 2, title: "勾配降下法" };
   assert.equal(formatLectureTitle(lecture), "第2回 勾配降下法");
   assert.equal(formatLectureTitle(lecture, { lectureNumberFormat: "epoch{n}" }), "epoch2 勾配降下法");
   assert.equal(formatLectureNumber({ lectureNo: 1 }, { lectureNumberFormat: "layer{n}" }), "layer1");
-  assert.equal(formatLectureTitle({ ...lecture, displayLabel: "番外編 🌱" }, { lectureNumberFormat: "epoch{n}" }), "番外編 🌱 勾配降下法");
-  assert.equal(formatLectureTitle({ lectureNo: 1, title: "", displayLabel: "" }), "第1回");
+  assert.equal(formatLectureTitle({ ...lecture, displayLabel: "番外編 🌱" }, { lectureNumberFormat: "epoch{n}" }), "epoch2 勾配降下法");
+  assert.equal(formatLectureTitle({ lectureNo: 1, title: "" }), "第1回");
   assert.equal(formatLectureNumber(lecture, { lectureNumberFormat: "{n} / {n}" }), "2 / 2");
 });
