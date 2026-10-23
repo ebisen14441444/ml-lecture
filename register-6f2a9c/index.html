@@ -5,15 +5,15 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex, nofollow">
   <meta name="referrer" content="strict-origin-when-cross-origin">
-  <title>資料登録 | 機械学習講習会</title>
+  <title>資料登録 | 機械学習イベント</title>
   <link rel="stylesheet" href="../assets/site.css">
 </head>
 <body>
   <header class="site-header">
     <div class="site-shell top-nav">
-      <a class="brand" href="../" aria-label="機械学習講習会 ホーム">
+      <a class="brand" href="../" aria-label="機械学習イベント ホーム">
         <span class="brand-mark">ML</span>
-        <span>機械学習講習会</span>
+        <span>機械学習イベント</span>
       </a>
       <nav class="nav-links" aria-label="主要リンク">
         <a href="/api/auth/logout">traQログアウト</a>
@@ -25,7 +25,7 @@
     <section class="site-shell hero">
       <div>
         <h1>資料登録</h1>
-        <p class="lead">講習会を作成し、その中の講義や補足資料に PDF / PPT / Notebook / URL を紐づけます。</p>
+        <p class="lead">イベントを作成し、その中の講義や補足資料に PDF / PPT / Notebook / URL を紐づけます。</p>
       </div>
     </section>
 
@@ -52,7 +52,7 @@
         <form class="register-form" id="course-form">
           <input type="hidden" name="id">
           <div class="form-title-row">
-            <h2 id="course-form-title">講習会登録</h2>
+            <h2 id="course-form-title">イベント登録</h2>
           </div>
           <div class="form-grid">
             <label>
@@ -73,8 +73,8 @@
             <input name="startDate" type="date" required>
           </label>
           <label>
-            <span>講習会名</span>
-            <input name="title" autocomplete="off" maxlength="120" placeholder="2026機械学習講習会" required>
+            <span>イベント名</span>
+            <input name="title" autocomplete="off" maxlength="120" placeholder="2026機械学習イベント" required>
           </label>
           <label>
             <span>概要</span>
@@ -82,10 +82,11 @@
           </label>
           <label>
             <span>講義番号の表示形式</span>
-            <input name="lectureNumberFormat" autocomplete="off" maxlength="80" value="第{n}回" placeholder="例: 第{n}回、epoch{n}" pattern=".*\{n\}.*" title="{n} を含む表示形式を入力してください。" required>
+            <input name="lectureNumberFormat" autocomplete="off" maxlength="80" value="" placeholder="例: 第{n}回、epoch{n}" pattern=".*\{n\}.*" title="{n} を含む表示形式を入力してください。">
           </label>
           <div class="form-actions">
-            <button class="primary-button" type="submit" id="course-submit-button">講習会を作成</button>
+            <button class="primary-button" type="submit" id="course-submit-button">イベントを作成</button>
+            <button class="danger-button" type="button" id="course-delete-button" hidden>イベントを削除</button>
             <button class="secondary-button" type="button" id="course-reset-button" hidden>新規に戻す</button>
           </div>
           <p class="form-message" id="course-message" role="status"></p>
@@ -98,9 +99,9 @@
             <h2 id="lecture-form-title">講義登録</h2>
           </div>
           <label>
-            <span>紐づける講習会</span>
+            <span>紐づけるイベント</span>
             <select name="courseId" id="course-select" required>
-              <option value="">講習会を選択</option>
+              <option value="">イベントを選択</option>
             </select>
           </label>
           <div class="form-grid">
@@ -110,7 +111,7 @@
             </label>
             <label>
               <span>並び順</span>
-              <input name="lectureNo" type="number" min="1" step="1" placeholder="1" required>
+              <input name="lectureNo" type="number" min="1" step="1" placeholder="自動">
             </label>
           </div>
           <label>
@@ -141,9 +142,9 @@
             </select>
           </label>
           <label id="material-course-field">
-            <span>紐づける講習会</span>
+            <span>紐づけるイベント</span>
             <select name="courseId" id="material-course-select" required>
-              <option value="">講習会を選択</option>
+              <option value="">イベントを選択</option>
             </select>
           </label>
           <label id="material-lecture-field">
@@ -198,12 +199,12 @@
     <section class="site-shell section" id="registered-panel" hidden>
       <div class="section-head">
         <h2>登録済み</h2>
-        <p class="section-note">講習会ごとに講義と資料を確認できます。</p>
+        <p class="section-note">イベントごとに講義と資料を確認できます。</p>
       </div>
       <div class="admin-registered-grid">
         <section class="admin-list-section">
           <div class="admin-list-heading">
-            <h3>講習会</h3>
+            <h3>イベント</h3>
             <span id="course-count">0件</span>
           </div>
           <div class="lecture-list" id="registered-courses"></div>
@@ -219,7 +220,7 @@
 
         <section class="admin-list-section admin-list-section-wide">
           <div class="admin-list-heading">
-            <h3>講習会別の講義・資料</h3>
+            <h3>イベント別の講義・資料</h3>
             <span id="lecture-count">0件</span>
           </div>
           <div class="lecture-list" id="registered-lectures"></div>
@@ -234,6 +235,6 @@
     </div>
   </footer>
 
-  <script type="module" src="./register.js?v=20261023-registration-v2"></script>
+  <script type="module" src="./register.js?v=20261023-events-v1"></script>
 </body>
 </html>

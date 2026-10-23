@@ -200,7 +200,7 @@ export async function onRequestPost({ env, request, data }) {
     return json({ error: "講義が見つかりません。" }, 404);
   }
   if (!matchesSelectedCourse(material, lecture)) {
-    return json({ error: "選択した講習会の講義を選択してください。" }, 400);
+    return json({ error: "選択したイベントの講義を選択してください。" }, 400);
   }
 
   const id = crypto.randomUUID();
@@ -341,7 +341,7 @@ export async function onRequestPut({ env, request, data }) {
     return json({ error: "講義が見つかりません。" }, 404);
   }
   if (!matchesSelectedCourse(material, lecture)) {
-    return json({ error: "選択した講習会の講義を選択してください。" }, 400);
+    return json({ error: "選択したイベントの講義を選択してください。" }, 400);
   }
 
   const now = new Date().toISOString();

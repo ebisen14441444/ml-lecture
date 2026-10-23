@@ -62,7 +62,7 @@ export function toCourse(row) {
     href: normalizeSiteLink(row.href),
     startDate: row.start_date || "",
     totalLectures: row.lecture_count || 0,
-    lectureNumberFormat: row.lecture_number_format || "第{n}回",
+    lectureNumberFormat: row.lecture_number_format ?? "第{n}回",
     visibility: row.visibility,
     createdAt: row.created_at,
     updatedAt: row.updated_at,

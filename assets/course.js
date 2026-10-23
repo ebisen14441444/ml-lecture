@@ -1,4 +1,4 @@
-import { PublicRequestError, fetchPublicJson, courseLabels, formatLectureTitle, formatFileSize, showNotice, showLoadError } from "./public-ui.js?v=20261023-registration-v2";
+import { PublicRequestError, fetchPublicJson, courseLabels, formatLectureTitle, formatFileSize, showNotice, showLoadError } from "./public-ui.js?v=20261023-events-v1";
 
 const titleElement = document.querySelector("#course-title");
 const yearElement = document.querySelector("#course-year");
@@ -98,13 +98,13 @@ async function loadCourse() {
   const params = new URLSearchParams(window.location.search);
   const id = params.get("id");
 
-  titleElement.textContent = "講習会資料";
-  document.title = "講習会資料 | 機械学習講習会";
+  titleElement.textContent = "イベント資料";
+  document.title = "イベント資料 | 機械学習イベント";
   yearElement.textContent = "";
   descriptionElement.textContent = "";
   metaElement.textContent = "";
   if (!id) {
-    showLoadError(lectureList, new PublicRequestError("講習会が指定されていません。一覧から講習会を選択してください。", 404), loadCourse);
+    showLoadError(lectureList, new PublicRequestError("イベントが指定されていません。一覧からイベントを選択してください。", 404), loadCourse);
     return;
   }
 
@@ -114,7 +114,7 @@ async function loadCourse() {
     const { course, lectures } = await fetchPublicJson(`/api/public/course?id=${encodeURIComponent(id)}`);
     if (!course || !Array.isArray(lectures)) throw new Error("Invalid course");
     const cards = lectures.map((lecture) => createLectureCard(lecture, course));
-    document.title = `${course.title} | 機械学習講習会`;
+    document.title = `${course.title} | 機械学習イベント`;
     titleElement.textContent = course.title;
     yearElement.textContent = course.year;
     descriptionElement.textContent = course.description || "";

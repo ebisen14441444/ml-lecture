@@ -47,7 +47,7 @@ function setup(fetch, storedToken = "", now = "2026-10-23T00:00:00.000Z") {
   const courseForm = get("course-form");
   const lectureForm = get("lecture-form");
   const materialForm = get("material-form");
-  courseForm.elements.lectureNumberFormat.value = courseForm.elements.lectureNumberFormat.defaultValue = "第{n}回";
+  courseForm.elements.lectureNumberFormat.value = courseForm.elements.lectureNumberFormat.defaultValue = "";
   for (const [id, name, form, initial] of [
     ["course-select", "courseId", lectureForm, ""],
     ["material-course-select", "courseId", materialForm, ""],
@@ -66,6 +66,8 @@ function setup(fetch, storedToken = "", now = "2026-10-23T00:00:00.000Z") {
   const objectUrls = [];
   const navigations = [];
   const windowEvents = {};
+  const confirmations = [];
+  let confirmResult = true;
   const storage = new Map(storedToken ? [["mlLectureAdminToken", storedToken]] : []);
   class TestURL extends URL {
     static createObjectURL(blob) { objectUrls.push(blob); return "blob:test"; }
@@ -86,11 +88,13 @@ function setup(fetch, storedToken = "", now = "2026-10-23T00:00:00.000Z") {
       constructor(form) { this.form = form; }
       entries() { return Object.entries(this.form.elements).filter(([, field]) => !field.disabled).map(([key, field]) => [key, field.value])[Symbol.iterator](); }
     },
-    fetch, URL: TestURL, Date: TestDate, setTimeout: (callback) => callback(), confirm: () => true,
+    fetch, URL: TestURL, Date: TestDate, setTimeout: (callback) => callback(),
+    confirm: (message) => { confirmations.push(message); return confirmResult; },
     window: { location: { origin: "https://ml-lecture.com", assign: (url) => navigations.push(url) }, addEventListener: (type, callback) => { windowEvents[type] = callback; } },
   });
   vm.runInContext(source, context);
-  return { get, context, courseForm, lectureForm, materialForm, body, objectUrls, navigations, windowEvents, document, storage };
+  return { get, context, courseForm, lectureForm, materialForm, body, objectUrls, navigations, windowEvents, document, storage,
+    confirmations, setConfirmResult: (value) => { confirmResult = value; } };
 }
 
 const json = (value, status = 200) => new Response(JSON.stringify(value), { status, headers: { "Content-Type": "application/json" } });
@@ -98,17 +102,22 @@ const course = { id: "course-new", year: "2026", title: "New course", visibility
 const submit = (form) => form.listeners.submit({ preventDefault() {} });
 const descendants = (element) => [element, ...element.children.flatMap(descendants)];
 
-test("admin forms configure course numbering without individual labels or redundant explanations", () => {
+test("admin forms use event terminology and make numbering optional without redundant explanations", () => {
   const html = readFileSync(new URL("../register-6f2a9c/index.html", import.meta.url), "utf8");
   assert.doesNotMatch(html, /name="totalLectures"/);
   assert.doesNotMatch(html, /name="endDate"|name="href"|name="materialType"/);
   assert.match(html, /name="sourceType"/);
   assert.match(html, /id="material-course-select"/);
-  assert.doesNotMatch(html, /講義数は、この講習会に登録した講義から自動で集計/);
-  assert.match(html, /name="lectureNumberFormat"[^>]*value="第\{n\}回"/);
+  assert.doesNotMatch(html, /講習会/);
+  assert.match(html, /イベント登録/);
+  assert.match(html, /イベント名/);
+  assert.match(html, /イベントを選択/);
+  assert.match(html, /name="lectureNumberFormat"[^>]*value=""/);
+  assert.doesNotMatch(html.match(/<input name="lectureNumberFormat"[^>]*>/)[0], /required/);
+  assert.doesNotMatch(html.match(/<input name="lectureNo"[^>]*>/)[0], /required/);
   assert.match(html, /placeholder="例: 第\{n\}回、epoch\{n\}"/);
   assert.match(html, /<span>並び順<\/span>/);
-  assert.doesNotMatch(html, /name="displayLabel"|個別の表示名|空欄の場合は講習会の表示形式に従います/);
+  assert.doesNotMatch(html, /name="displayLabel"|個別の表示名/);
   assert.doesNotMatch(html, /lecture-number-format-help|lecture-display-label-help/);
   assert.match(html, /<script type="module" src="\.\/register\.js/);
 });
@@ -124,6 +133,248 @@ test("new courses default to the current JST year and editing preserves the stor
   assert.equal(vm.runInContext('formatCoursePeriod({ startDate: "2024-06-01", endDate: "2024-07-01" })', ui.context), "2024-06-01");
   vm.runInContext("resetCourseForm()", ui.context);
   assert.equal(ui.courseForm.elements.year.value, "2027");
+});
+
+test("event deletion is available only while editing and leaves existing event titles untouched", () => {
+  const ui = setup(async () => json({}));
+  assert.equal(ui.get("course-delete-button").hidden, true);
+  assert.equal(ui.get("course-form-title").textContent, "イベント登録");
+  vm.runInContext('editCourse({ id: "existing", title: "2024機械学習講習会", lectureNumberFormat: "" })', ui.context);
+  assert.equal(ui.get("course-delete-button").hidden, false);
+  assert.equal(ui.get("course-form-title").textContent, "イベント編集");
+  assert.equal(ui.get("course-submit-button").textContent, "イベントを更新");
+  assert.equal(ui.courseForm.elements.title.value, "2024機械学習講習会");
+  assert.equal(ui.courseForm.elements.lectureNumberFormat.value, "");
+  vm.runInContext("resetCourseForm()", ui.context);
+  assert.equal(ui.get("course-delete-button").hidden, true);
+  assert.equal(ui.get("course-submit-button").textContent, "イベントを作成");
+});
+
+test("event deletion serializes writes, updates lists and clears affected lecture and material editors", async () => {
+  const otherCourse = { ...course, id: "other-course", title: "Other event" };
+  const removedMaterial = { id: "removed-file", lectureId: "removed-lecture", title: "Removed file", materialType: "pdf", fileName: "slides.pdf" };
+  const removedLecture = { id: "removed-lecture", courseId: course.id, year: "2026", lectureNo: 1, title: "Removed lecture", materials: [removedMaterial] };
+  const remainingLecture = { id: "remaining-lecture", courseId: otherCourse.id, year: "2026", lectureNo: 1, materials: [] };
+  const supplement = { id: "supplement", title: "Supplement", materialType: "url", externalUrl: "https://example.com" };
+  const writes = [];
+  let resolveDelete;
+  const ui = setup(async (url, options = {}) => {
+    if (options.method) {
+      writes.push({ url, method: options.method, payload: JSON.parse(options.body) });
+      return new Promise((resolve) => { resolveDelete = resolve; });
+    }
+    return json(url === "/api/courses" ? { courses: [course, otherCourse] }
+      : { lectures: [removedLecture, remainingLecture], supplementalMaterials: [supplement] });
+  });
+  await vm.runInContext("loadData()", ui.context);
+  ui.context.fixtureCourse = course;
+  ui.context.fixtureLecture = removedLecture;
+  ui.context.fixtureMaterial = removedMaterial;
+  vm.runInContext('editCourse(fixtureCourse); editLecture(fixtureLecture); editMaterial(fixtureMaterial, "lecture")', ui.context);
+  // Unsaved reassignment does not keep an editor whose underlying record is deleted.
+  ui.get("course-select").value = otherCourse.id;
+  ui.get("material-course-select").value = otherCourse.id;
+  ui.get("material-course-select").listeners.change();
+  ui.get("lecture-select").value = remainingLecture.id;
+  const pending = ui.get("course-delete-button").listeners.click();
+  assert.equal(ui.get("admin-panel").inert, true);
+  assert.match(ui.confirmations[0], /イベントとその講義・資料を削除/);
+  assert.match(ui.confirmations[0], /New course/);
+  await ui.get("course-delete-button").listeners.click();
+  await submit(ui.lectureForm);
+  assert.deepEqual(writes, [{ url: "/api/courses", method: "DELETE", payload: { id: course.id } }]);
+  assert.equal(ui.confirmations.length, 1);
+  resolveDelete(json({ deletedId: course.id, courses: [otherCourse], lectures: [remainingLecture], supplementalMaterials: [supplement] }));
+  await pending;
+  assert.equal(ui.get("admin-panel").inert, false);
+  assert.equal(ui.courseForm.elements.id.value, "");
+  assert.equal(ui.get("course-delete-button").hidden, true);
+  assert.equal(ui.lectureForm.elements.id.value, "");
+  assert.equal(ui.lectureForm.elements.title.value, "");
+  assert.equal(ui.get("course-select").value, "");
+  assert.equal(ui.materialForm.elements.id.value, "");
+  assert.equal(ui.materialForm.elements.title.value, "");
+  assert.equal(ui.get("material-course-select").value, "");
+  assert.equal(ui.get("lecture-select").value, "");
+  assert.deepEqual(ui.get("course-select").options.map((option) => option.value), ["", otherCourse.id]);
+  assert.deepEqual(ui.get("material-course-select").options.map((option) => option.value), ["", otherCourse.id]);
+  assert.equal(vm.runInContext("lectures[0].id", ui.context), remainingLecture.id);
+  assert.equal(vm.runInContext("supplementalMaterials[0].id", ui.context), supplement.id);
+  assert.equal(ui.get("course-message").textContent, "イベントを削除しました。");
+  assert.equal(ui.get("course-message").dataset.tone, "success");
+});
+
+test("deleting an event preserves drafts and selections belonging to another event", async () => {
+  const otherCourse = { ...course, id: "other-course", title: "Other event" };
+  const retainedMaterial = { id: "kept-file", lectureId: "kept-lecture", title: "Original file", materialType: "pdf" };
+  const retainedLecture = { id: "kept-lecture", courseId: otherCourse.id, year: "2026", lectureNo: 3, title: "Original lecture", materials: [retainedMaterial] };
+  const ui = setup(async (url, options = {}) => options.method
+    ? json({ deletedId: course.id, courses: [otherCourse], lectures: [retainedLecture], supplementalMaterials: [] })
+    : json(url === "/api/courses" ? { courses: [course, otherCourse] } : { lectures: [retainedLecture], supplementalMaterials: [] }));
+  await vm.runInContext("loadData()", ui.context);
+  ui.context.fixtureCourse = course;
+  ui.context.fixtureLecture = retainedLecture;
+  ui.context.fixtureMaterial = retainedMaterial;
+  vm.runInContext('editCourse(fixtureCourse); editLecture(fixtureLecture); editMaterial(fixtureMaterial, "lecture")', ui.context);
+  ui.lectureForm.elements.title.value = "Unsaved lecture title";
+  ui.lectureForm.elements.lectureNo.value = "8";
+  ui.materialForm.elements.title.value = "Unsaved material title";
+  ui.materialForm.elements.note.value = "Unsaved note";
+  await ui.get("course-delete-button").listeners.click();
+  assert.equal(ui.lectureForm.elements.id.value, retainedLecture.id);
+  assert.equal(ui.lectureForm.elements.title.value, "Unsaved lecture title");
+  assert.equal(ui.lectureForm.elements.lectureNo.value, "8");
+  assert.equal(ui.get("course-select").value, otherCourse.id);
+  assert.equal(ui.materialForm.elements.id.value, retainedMaterial.id);
+  assert.equal(ui.materialForm.elements.title.value, "Unsaved material title");
+  assert.equal(ui.materialForm.elements.note.value, "Unsaved note");
+  assert.equal(ui.get("material-course-select").value, otherCourse.id);
+  assert.equal(ui.get("lecture-select").value, retainedLecture.id);
+  assert.equal(ui.materialForm.elements.sourceType.disabled, true);
+});
+
+test("event deletion cancellation sends nothing and failed deletion preserves editing inputs", async () => {
+  let writes = 0;
+  const ui = setup(async (url, options = {}) => {
+    if (options.method) { writes++; return json({ error: "イベントを削除できませんでした。" }, 500); }
+    return json(url === "/api/courses" ? { courses: [course] } : { lectures: [], supplementalMaterials: [] });
+  });
+  await vm.runInContext("loadData()", ui.context);
+  ui.context.fixtureCourse = { ...course, lectureNumberFormat: "epoch{n}" };
+  vm.runInContext("editCourse(fixtureCourse)", ui.context);
+  ui.courseForm.elements.description.value = "Unsaved description";
+  ui.setConfirmResult(false);
+  await ui.get("course-delete-button").listeners.click();
+  assert.equal(writes, 0);
+  assert.equal(ui.courseForm.elements.id.value, course.id);
+  assert.equal(ui.courseForm.elements.description.value, "Unsaved description");
+  ui.setConfirmResult(true);
+  await ui.get("course-delete-button").listeners.click();
+  assert.equal(writes, 1);
+  assert.equal(ui.get("admin-panel").inert, false);
+  assert.equal(ui.courseForm.elements.id.value, course.id);
+  assert.equal(ui.courseForm.elements.title.value, course.title);
+  assert.equal(ui.courseForm.elements.lectureNumberFormat.value, "epoch{n}");
+  assert.equal(ui.courseForm.elements.description.value, "Unsaved description");
+  assert.equal(vm.runInContext("courses[0].id", ui.context), course.id);
+  assert.equal(ui.get("course-delete-button").hidden, false);
+  assert.equal(ui.get("course-message").dataset.tone, "error");
+});
+
+test("pending file cleanup remains a successful event deletion with a short warning", async () => {
+  const ui = setup(async () => json({ deletedId: course.id, courses: [], lectures: [], supplementalMaterials: [], fileCleanupPending: true }));
+  ui.context.fixtureCourse = course;
+  vm.runInContext("editCourse(fixtureCourse)", ui.context);
+  await ui.get("course-delete-button").listeners.click();
+  assert.match(ui.get("course-message").textContent, /イベントを削除しました。.*保留中/);
+  assert.doesNotMatch(ui.get("course-message").textContent, /失敗|できません/);
+  assert.equal(ui.get("course-message").dataset.tone, "success");
+  assert.equal(ui.courseForm.elements.id.value, "");
+  assert.equal(ui.get("course-delete-button").hidden, true);
+});
+
+test("event deletion without refreshed lists keeps unrelated events, lectures and supplements locally", async () => {
+  const otherCourse = { ...course, id: "other-course", title: "Other event" };
+  const removedMaterial = { id: "removed-file", lectureId: "removed-lecture", title: "Removed file", materialType: "pdf" };
+  const removedLecture = { id: "removed-lecture", courseId: course.id, year: "2026", lectureNo: 1, materials: [removedMaterial] };
+  const remainingLecture = { id: "kept-lecture", courseId: otherCourse.id, year: "2026", lectureNo: 1, title: "Kept lecture", materials: [] };
+  const supplement = { id: "supplement", title: "Kept supplement", materialType: "pdf" };
+  const ui = setup(async (url, options = {}) => options.method
+    ? json({ deletedId: course.id, refreshRequired: true, fileCleanupPending: true })
+    : json(url === "/api/courses" ? { courses: [course, otherCourse] }
+      : { lectures: [removedLecture, remainingLecture], supplementalMaterials: [supplement] }));
+  await vm.runInContext("loadData()", ui.context);
+  ui.context.fixtureCourse = course;
+  ui.context.fixtureLecture = remainingLecture;
+  ui.context.fixtureMaterial = removedMaterial;
+  vm.runInContext('editCourse(fixtureCourse); editLecture(fixtureLecture); editMaterial(fixtureMaterial, "lecture")', ui.context);
+  ui.lectureForm.elements.title.value = "Unsaved other event lecture";
+  await ui.get("course-delete-button").listeners.click();
+  assert.equal(vm.runInContext("courses.length", ui.context), 1);
+  assert.equal(vm.runInContext("courses[0].id", ui.context), otherCourse.id);
+  assert.equal(vm.runInContext("lectures.length", ui.context), 1);
+  assert.equal(vm.runInContext("lectures[0].id", ui.context), remainingLecture.id);
+  assert.equal(vm.runInContext("supplementalMaterials[0].id", ui.context), supplement.id);
+  assert.equal(ui.courseForm.elements.id.value, "");
+  assert.equal(ui.materialForm.elements.id.value, "");
+  assert.equal(ui.lectureForm.elements.id.value, remainingLecture.id);
+  assert.equal(ui.lectureForm.elements.title.value, "Unsaved other event lecture");
+  assert.equal(ui.get("course-select").value, otherCourse.id);
+  assert.deepEqual(ui.get("material-course-select").options.map((option) => option.value), ["", otherCourse.id]);
+  assert.match(ui.get("course-message").textContent, /イベントを削除しました。/);
+  assert.match(ui.get("course-message").textContent, /保留中/);
+  assert.match(ui.get("course-message").textContent, /一覧.*再読み込み/);
+  assert.equal(ui.get("course-message").dataset.tone, "success");
+});
+
+test("a deletion response after leaving the page cannot restore local fallback data or editor state", async () => {
+  let resolveDelete;
+  const ui = setup(async (url, options = {}) => options.method
+    ? new Promise((resolve) => { resolveDelete = resolve; })
+    : json(url === "/api/courses" ? { courses: [course] } : { lectures: [], supplementalMaterials: [] }));
+  await vm.runInContext("loadData()", ui.context);
+  ui.context.fixtureCourse = course;
+  vm.runInContext("editCourse(fixtureCourse)", ui.context);
+  const pending = ui.get("course-delete-button").listeners.click();
+  ui.windowEvents.pagehide();
+  resolveDelete(json({ deletedId: course.id, refreshRequired: true }));
+  await pending;
+  assert.equal(vm.runInContext("courses.length", ui.context), 0);
+  assert.equal(vm.runInContext("lectures.length", ui.context), 0);
+  assert.equal(vm.runInContext("supplementalMaterials.length", ui.context), 0);
+  assert.equal(ui.get("admin-panel").hidden, true);
+  assert.equal(ui.get("admin-panel").inert, false);
+  assert.equal(ui.get("course-message").textContent, "");
+  assert.equal(ui.courseForm.elements.id.value, "");
+});
+
+test("empty event numbering is saved unchanged for both creation and editing", async (t) => {
+  for (const method of ["POST", "PUT"]) {
+    await t.test(method, async () => {
+      let payload;
+      const ui = setup(async (url, options = {}) => {
+        if (options.method) {
+          assert.equal(options.method, method);
+          payload = JSON.parse(options.body);
+          return json({ course: { ...course, lectureNumberFormat: payload.lectureNumberFormat } });
+        }
+        return json(url === "/api/courses" ? { courses: [{ ...course, lectureNumberFormat: "" }] } : { lectures: [], supplementalMaterials: [] });
+      });
+      if (method === "PUT") vm.runInContext('editCourse({ id: "course-new", title: "Existing", lectureNumberFormat: "" })', ui.context);
+      ui.courseForm.elements.title.value = "Event without numbering";
+      await submit(ui.courseForm);
+      assert.equal(payload.lectureNumberFormat, "");
+      assert.equal(ui.courseForm.elements.lectureNumberFormat.value, "");
+    });
+  }
+});
+
+test("a cleared lecture order is submitted for automatic numbering and the next suggestion uses the assigned order", async () => {
+  const event = { ...course, lectureNumberFormat: "" };
+  const firstLecture = { id: "first", courseId: course.id, year: "2026", lectureNo: 1, title: "Introduction", materials: [] };
+  const assignedLecture = { id: "second", courseId: course.id, year: "2026", lectureNo: 2, title: "Hands-on", materials: [] };
+  let payload;
+  let saved = false;
+  const ui = setup(async (url, options = {}) => {
+    if (options.method) {
+      payload = JSON.parse(options.body);
+      saved = true;
+      return json({ lecture: assignedLecture }, 201);
+    }
+    return json(url === "/api/courses" ? { courses: [event] }
+      : { lectures: saved ? [firstLecture, assignedLecture] : [firstLecture], supplementalMaterials: [] });
+  });
+  await vm.runInContext("loadData()", ui.context);
+  ui.get("course-select").value = course.id;
+  ui.get("course-select").listeners.change();
+  assert.equal(ui.lectureForm.elements.lectureNo.value, "2");
+  ui.lectureForm.elements.lectureNo.value = "";
+  ui.lectureForm.elements.title.value = assignedLecture.title;
+  await submit(ui.lectureForm);
+  assert.equal(payload.lectureNo, "");
+  assert.equal(ui.lectureForm.elements.lectureNo.value, "3");
+  assert.equal(ui.get("course-select").value, course.id);
+  assert.equal(ui.get("lecture-select").options.find((option) => option.value === assignedLecture.id).textContent, assignedLecture.title);
 });
 
 test("material course selection filters lectures, clears a different course selection and restores editing targets", async () => {
@@ -249,11 +500,11 @@ test("course format editing saves the format without a manual total and reset re
   assert.equal(Object.hasOwn(writes[0].payload, "totalLectures"), false);
   assert.equal(Object.hasOwn(writes[0].payload, "endDate"), false);
   assert.equal(Object.hasOwn(writes[0].payload, "href"), false);
-  assert.equal(ui.courseForm.elements.lectureNumberFormat.value, "第{n}回");
+  assert.equal(ui.courseForm.elements.lectureNumberFormat.value, "");
   assert.equal(ui.get("course-select").value, course.id);
   assert.equal(ui.lectureForm.elements.lectureNo.value, "1");
   vm.runInContext('editCourse({ id: "old", year: "2024" })', ui.context);
-  assert.equal(ui.courseForm.elements.lectureNumberFormat.value, "第{n}回");
+  assert.equal(ui.courseForm.elements.lectureNumberFormat.value, "");
 });
 
 test("lecture creation retains its course, suggests the next order and counts saved lectures after a refresh failure", async () => {
@@ -436,7 +687,7 @@ test("a successful write followed by a failed refresh remains visibly saved", as
     ? json({ course }, 201)
     : new Response("Unavailable", { status: 503 }));
   await submit(ui.courseForm);
-  assert.match(ui.get("course-message").textContent, /講習会を作成しました/);
+  assert.match(ui.get("course-message").textContent, /イベントを作成しました/);
   assert.match(ui.get("course-message").textContent, /再送信せず/);
   assert.equal(vm.runInContext("courses[0].id", ui.context), course.id);
   assert.equal(ui.get("admin-panel").inert, false);

@@ -18,7 +18,7 @@ export async function fetchPublicJson(url, { timeoutMs = 15000 } = {}) {
       throw new PublicRequestError("ログインの有効期限が切れました。もう一度ログインしてください。", 401);
     }
     if (response.status === 404) {
-      throw new PublicRequestError("講習会が見つからないか、公開されていません。", 404);
+      throw new PublicRequestError("イベントが見つからないか、公開されていません。", 404);
     }
     if (!response.ok) {
       throw new PublicRequestError("資料情報を読み込めませんでした。時間をおいて再試行してください。", response.status);
@@ -44,12 +44,12 @@ export function courseLabels(course) {
 }
 
 export function formatLectureNumber(lecture, course = {}) {
-  const format = course.lectureNumberFormat || "第{n}回";
+  const format = course.lectureNumberFormat ?? "第{n}回";
   return format.replaceAll("{n}", String(lecture.lectureNo));
 }
 
 export function formatLectureTitle(lecture, course = {}) {
-  return [formatLectureNumber(lecture, course), lecture.title].filter(Boolean).join(" ");
+  return [formatLectureNumber(lecture, course), lecture.title].filter(Boolean).join(" ") || "講義";
 }
 
 export function formatFileSize(bytes) {
@@ -95,7 +95,7 @@ export function showLoadError(container, error, retry) {
   if (window.location.pathname !== "/") {
     const link = document.createElement("a");
     link.href = "/#courses";
-    link.textContent = "講習会一覧に戻る";
+    link.textContent = "イベント一覧に戻る";
     actions.append(link);
   }
   notice.append(actions);

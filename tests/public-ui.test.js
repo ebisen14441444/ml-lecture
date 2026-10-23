@@ -62,4 +62,7 @@ test("lecture numbers use one course format even when legacy individual labels e
   assert.equal(formatLectureTitle({ ...lecture, displayLabel: "番外編 🌱" }, { lectureNumberFormat: "epoch{n}" }), "epoch2 勾配降下法");
   assert.equal(formatLectureTitle({ lectureNo: 1, title: "" }), "第1回");
   assert.equal(formatLectureNumber(lecture, { lectureNumberFormat: "{n} / {n}" }), "2 / 2");
+  assert.equal(formatLectureNumber(lecture, { lectureNumberFormat: "" }), "");
+  assert.equal(formatLectureTitle(lecture, { lectureNumberFormat: "" }), "勾配降下法");
+  assert.equal(formatLectureTitle({ lectureNo: 1, title: "" }, { lectureNumberFormat: "" }), "講義");
 });

@@ -1,4 +1,4 @@
-import { fetchPublicJson, courseLabels, showNotice, showLoadError } from "./public-ui.js?v=20261023-registration-v2";
+import { fetchPublicJson, courseLabels, showNotice, showLoadError } from "./public-ui.js?v=20261023-events-v1";
 
 const dynamicSupplementList = document.querySelector("#dynamic-supplements");
 const dynamicCourseList = document.querySelector("#dynamic-courses");
@@ -71,7 +71,7 @@ function createCourseCard(course) {
 
   const kicker = document.createElement("span");
   kicker.className = "card-kicker";
-  kicker.textContent = "Course";
+  kicker.textContent = "Event";
   card.append(kicker);
 
   const title = document.createElement("h3");
@@ -107,13 +107,13 @@ async function loadPublicCourses() {
     return;
   }
 
-  showNotice(dynamicCourseList, "講習会を読み込んでいます。");
+  showNotice(dynamicCourseList, "イベントを読み込んでいます。");
   dynamicCourseList.setAttribute("aria-busy", "true");
   try {
     const courses = await fetchPublicJson("/api/public/courses");
     if (!Array.isArray(courses)) throw new Error("Invalid courses");
     if (courses.length === 0) {
-      showNotice(dynamicCourseList, "現在公開されている講習会はありません。");
+      showNotice(dynamicCourseList, "現在公開されているイベントはありません。");
       return;
     }
     dynamicCourseList.replaceChildren(...courses.map(createCourseCard));

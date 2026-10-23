@@ -134,7 +134,7 @@ test("courses can be created with only a start date and never use a supplied leg
     assert.equal(Object.hasOwn(course, "endDate"), false);
     assert.equal(course.totalLectures, 0);
     assert.equal(course.lectureCount, 0);
-    assert.equal(course.lectureNumberFormat, "第{n}回");
+    assert.equal(course.lectureNumberFormat, "");
     assert.equal(f.sqlite.prepare("SELECT total_lectures FROM courses WHERE id = ?").get(course.id).total_lectures, null);
   }
   assert.equal(Object.hasOwn(toCourse({ end_date: "2026-12-01" }), "endDate"), false);
@@ -207,7 +207,7 @@ test("end-date migration removes the stored column and values while preserving c
   assert.equal(detail.lectures[0].materials[0].id, "migration-pdf");
 });
 
-test("course format saves free text, keeps omitted updates, and resets an explicit blank", async (t) => {
+test("course format saves free text, keeps omitted updates, and allows an explicit blank for no numbering", async (t) => {
   const f = fixture(t);
   const created = await addCourse(f, { lectureNumberFormat: "  Day {n} / 演習 {n}  " });
   assert.equal(created.lectureNumberFormat, "Day {n} / 演習 {n}");
@@ -221,7 +221,10 @@ test("course format saves free text, keeps omitted updates, and resets an explic
   assert.equal(updated.lectureCount, 1);
   assert.equal(f.sqlite.prepare("SELECT total_lectures FROM courses WHERE id = ?").get(created.id).total_lectures, 400);
   const reset = await f.invoke(updateCourse, "PUT", { ...courseInput, id: created.id, lectureNumberFormat: "   " });
-  assert.equal((await reset.json()).course.lectureNumberFormat, "第{n}回");
+  assert.equal((await reset.json()).course.lectureNumberFormat, "");
+  assert.equal((await getPublicCourseWithLectures(f.DB, created.id)).course.lectureNumberFormat, "");
+  const preservedBlank = await f.invoke(updateCourse, "PUT", { ...courseInput, id: created.id });
+  assert.equal((await preservedBlank.json()).course.lectureNumberFormat, "");
 });
 
 test("invalid number formats are rejected before saving a course", async (t) => {
@@ -303,4 +306,114 @@ test("lecture ordering stays a positive integer and has localized validation and
   assert.equal(conflict.status, 409);
   assert.match((await conflict.json()).error, /同じ並び順/);
   assert.equal((await getCourse(f.DB, course.id)).totalLectures, 1);
+});
+
+test("blank lecture numbers receive the next event order without counting archives or other events", async (t) => {
+  const f = fixture(t);
+  const course = await addCourse(f);
+  const other = await addCourse(f);
+  await addLecture(f, other.id, { lectureNo: 100 });
+  f.sqlite.prepare(`INSERT INTO lectures
+    (id, course_id, year, lecture_no, title, created_at, updated_at)
+    VALUES ('auto-archive', ?, '2026', 0, 'アーカイブ資料', 'before', 'before')`).run(course.id);
+
+  const numbers = [];
+  for (const lectureNo of [undefined, null, "", " \t "]) {
+    const response = await f.invoke(createLecture, "POST", {
+      courseId: course.id, lectureDate: lectureInput.lectureDate, lectureNo,
+    });
+    assert.equal(response.status, 201, await response.clone().text());
+    const lecture = (await response.json()).lecture;
+    numbers.push(lecture.lectureNo);
+    assert.equal(lecture.title, "");
+    assert.equal(lecture.year, course.year);
+  }
+  assert.deepEqual(numbers, [1, 2, 3, 4]);
+  await addLecture(f, course.id, { lectureNo: 20 });
+  const next = await addLecture(f, course.id, { lectureNo: "" });
+  assert.equal(next.lectureNo, 21);
+  assert.equal((await getCourse(f.DB, course.id)).totalLectures, 6);
+  const detail = await getPublicCourseWithLectures(f.DB, course.id);
+  assert.deepEqual(detail.lectures.map((lecture) => lecture.lectureNo), [1, 2, 3, 4, 20, 21]);
+  assert.equal(detail.course.lectureCount, 6);
+  assert.equal(f.sqlite.prepare("SELECT lecture_no FROM lectures WHERE id = 'auto-archive'").get().lecture_no, 0);
+});
+
+test("concurrent unnumbered registrations use unique orders from the insertion statement", async (t) => {
+  const f = fixture(t);
+  const course = await addCourse(f);
+  const responses = await Promise.all(Array.from({ length: 6 }, () => f.invoke(createLecture, "POST", {
+    courseId: course.id, lectureDate: lectureInput.lectureDate,
+  })));
+  const numbers = [];
+  for (const response of responses) {
+    assert.equal(response.status, 201, await response.clone().text());
+    numbers.push((await response.json()).lecture.lectureNo);
+  }
+  assert.deepEqual(numbers.sort((a, b) => a - b), [1, 2, 3, 4, 5, 6]);
+  assert.equal((await getCourse(f.DB, course.id)).totalLectures, 6);
+});
+
+test("lecture updates with blank numbers preserve their current order and archive zero", async (t) => {
+  const f = fixture(t);
+  const course = await addCourse(f);
+  const lecture = await addLecture(f, course.id, { lectureNo: 7 });
+  for (const lectureNo of [undefined, null, "", "  "]) {
+    const response = await f.invoke(updateLecture, "PUT", {
+      ...lectureInput, id: lecture.id, courseId: course.id, lectureNo, title: "番号なしで編集",
+    });
+    assert.equal(response.status, 200, await response.clone().text());
+    const updated = (await response.json()).lecture;
+    assert.equal(updated.lectureNo, 7);
+    assert.equal(updated.title, "番号なしで編集");
+  }
+  f.sqlite.prepare(`INSERT INTO lectures
+    (id, course_id, year, lecture_no, title, created_at, updated_at)
+    VALUES ('update-archive', ?, '2026', 0, 'アーカイブ資料', 'before', 'before')`).run(course.id);
+  const archive = await f.invoke(updateLecture, "PUT", {
+    courseId: course.id, id: "update-archive", lectureDate: lectureInput.lectureDate,
+  });
+  assert.equal(archive.status, 200);
+  assert.equal((await archive.json()).lecture.lectureNo, 0);
+  assert.equal((await getCourse(f.DB, course.id)).lectureCount, 1);
+});
+
+test("blank-number moves retain conflict checks and explicit invalid update numbers are rejected", async (t) => {
+  const f = fixture(t);
+  const source = await addCourse(f);
+  const destination = await addCourse(f);
+  const lecture = await addLecture(f, source.id, { lectureNo: 3 });
+  await addLecture(f, destination.id, { lectureNo: 3 });
+  const conflict = await f.invoke(updateLecture, "PUT", {
+    ...lectureInput, id: lecture.id, courseId: destination.id, lectureNo: "",
+  });
+  assert.equal(conflict.status, 409);
+  assert.match((await conflict.json()).error, /同じイベント.*同じ並び順/);
+  assert.equal(f.sqlite.prepare("SELECT course_id FROM lectures WHERE id = ?").get(lecture.id).course_id, source.id);
+  for (const lectureNo of [0, -1, 1.5, "2x", false, [], {}, Number.MAX_SAFE_INTEGER + 1]) {
+    const invalid = await f.invoke(updateLecture, "PUT", {
+      ...lectureInput, id: lecture.id, courseId: source.id, lectureNo,
+    });
+    assert.equal(invalid.status, 400);
+    assert.match((await invalid.json()).error, /並び順.*整数/);
+  }
+  const moved = await f.invoke(updateLecture, "PUT", {
+    ...lectureInput, id: lecture.id, courseId: destination.id, lectureNo: 4,
+  });
+  assert.equal(moved.status, 200);
+  assert.equal((await moved.json()).lecture.lectureNo, 4);
+  assert.equal((await getCourse(f.DB, source.id)).lectureCount, 0);
+  assert.equal((await getCourse(f.DB, destination.id)).lectureCount, 2);
+});
+
+test("automatic numbering does not save an unsafe integer when the event order is exhausted", async (t) => {
+  const f = fixture(t);
+  const course = await addCourse(f);
+  await addLecture(f, course.id, { lectureNo: Number.MAX_SAFE_INTEGER });
+  const response = await f.invoke(createLecture, "POST", {
+    courseId: course.id, lectureDate: lectureInput.lectureDate,
+  });
+  assert.equal(response.status, 400);
+  assert.match((await response.json()).error, /自動.*番号を指定/);
+  assert.equal((await getCourse(f.DB, course.id)).lectureCount, 1);
 });

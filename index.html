@@ -6,20 +6,20 @@
   <meta name="color-scheme" content="light">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'none'">
   <meta name="referrer" content="strict-origin-when-cross-origin">
-  <title>機械学習講習会</title>
-  <meta name="description" content="講習会別に機械学習講習会の資料を公開するためのポータルサイトです。">
+  <title>機械学習イベント</title>
+  <meta name="description" content="イベント別に機械学習イベントの資料を公開するためのポータルサイトです。">
   <link rel="stylesheet" href="assets/site.css">
 </head>
 <body>
   <header class="site-header">
     <div class="site-shell top-nav">
-      <a class="brand" href="./" aria-label="機械学習講習会 ホーム">
+      <a class="brand" href="./" aria-label="機械学習イベント ホーム">
         <span class="brand-mark">ML</span>
-        <span>機械学習講習会</span>
+        <span>機械学習イベント</span>
       </a>
       <nav class="nav-links" aria-label="主要リンク">
         <a href="#supplements">補足資料</a>
-        <a href="#courses">講習会別資料</a>
+        <a href="#courses">イベント別資料</a>
         <a href="LICENSE">License</a>
         <a href="/api/auth/logout">ログアウト</a>
       </nav>
@@ -32,7 +32,7 @@
         <!-- <p class="eyebrow">Machine Learning Lecture Archive</p> -->
         <h1>Machine Learning Lecture Archive</h1>
         <p class="lead">
-          Kaggle班で実施した講習会の資料を講習会別に公開するためのポータルサイトです。
+          Kaggle班で実施したイベントの資料をイベント別に公開するためのポータルサイトです。
         </p>
       </div>
     </section>
@@ -67,13 +67,13 @@
 
     <section class="site-shell section" id="courses">
       <div class="section-head">
-        <h2>講習会別資料</h2>
-        <p class="section-note">各講習会のページから、全体スライド、各回PDF、補足資料にアクセスできます。</p>
+        <h2>イベント別資料</h2>
+        <p class="section-note">各イベントのページから、全体スライド、各回PDF、補足資料にアクセスできます。</p>
       </div>
       <div class="scroll-row" id="dynamic-courses" role="status" aria-live="polite">
-        <div class="notice">講習会を読み込んでいます。</div>
+        <div class="notice">イベントを読み込んでいます。</div>
       </div>
-      <noscript><p class="notice">講習会一覧を表示するにはJavaScriptを有効にしてください。</p></noscript>
+      <noscript><p class="notice">イベント一覧を表示するにはJavaScriptを有効にしてください。</p></noscript>
     </section>
   </main>
 
@@ -82,6 +82,6 @@
       <p>Materials are provided under the license included in this repository.</p>
     </div>
   </footer>
-  <script type="module" src="assets/public-supplements.js?v=20261023-registration-v2"></script>
+  <script type="module" src="assets/public-supplements.js?v=20261023-events-v1"></script>
 </body>
 </html>

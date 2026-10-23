@@ -1,4 +1,4 @@
-import { formatLectureTitle } from "../assets/public-ui.js?v=20261023-registration-v2";
+import { formatLectureTitle } from "../assets/public-ui.js?v=20261023-events-v1";
 
 const REGISTER_PATH = "register-6f2a9c";
 const SUPPLEMENT_LECTURE_ID = "supplement-materials";
@@ -38,6 +38,7 @@ const courseSubmitButton = document.querySelector("#course-submit-button");
 const lectureSubmitButton = document.querySelector("#lecture-submit-button");
 const materialSubmitButton = document.querySelector("#material-submit-button");
 const courseResetButton = document.querySelector("#course-reset-button");
+const courseDeleteButton = document.querySelector("#course-delete-button");
 const lectureResetButton = document.querySelector("#lecture-reset-button");
 const materialResetButton = document.querySelector("#material-reset-button");
 const materialDeleteButton = document.querySelector("#material-delete-button");
@@ -160,7 +161,7 @@ function renderCourseOptions() {
 
     const placeholder = document.createElement("option");
     placeholder.value = "";
-    placeholder.textContent = "講習会を選択";
+    placeholder.textContent = "イベントを選択";
     select.append(placeholder);
 
     for (const course of courses) {
@@ -201,9 +202,10 @@ function renderLectureOptions() {
 
 function updateCourseFormMode() {
   const isEditing = Boolean(courseForm.elements.id.value);
-  courseFormTitle.textContent = isEditing ? "講習会編集" : "講習会登録";
-  courseSubmitButton.textContent = isEditing ? "講習会を更新" : "講習会を作成";
+  courseFormTitle.textContent = isEditing ? "イベント編集" : "イベント登録";
+  courseSubmitButton.textContent = isEditing ? "イベントを更新" : "イベントを作成";
   courseResetButton.hidden = !isEditing;
+  courseDeleteButton.hidden = !isEditing;
 }
 
 function updateLectureFormMode() {
@@ -258,7 +260,7 @@ function editCourse(course) {
   courseForm.elements.year.value = course.year || "";
   courseForm.elements.visibility.value = course.visibility || "public";
   courseForm.elements.startDate.value = course.startDate || "";
-  courseForm.elements.lectureNumberFormat.value = course.lectureNumberFormat || "第{n}回";
+  courseForm.elements.lectureNumberFormat.value = course.lectureNumberFormat ?? "";
   courseForm.elements.title.value = course.title || "";
   courseForm.elements.description.value = course.description || "";
   setMessage(courseMessage, "編集中です。");
@@ -493,7 +495,7 @@ function renderCourses() {
   if (courses.length === 0) {
     const notice = document.createElement("div");
     notice.className = "notice";
-    notice.textContent = "まだ講習会が登録されていません。";
+    notice.textContent = "まだイベントが登録されていません。";
     courseList.append(notice);
     return;
   }
@@ -549,7 +551,7 @@ function renderLectures() {
   if (courses.length === 0) {
     const notice = document.createElement("div");
     notice.className = "notice";
-    notice.textContent = "講習会を登録すると、ここに講義をまとめて表示します。";
+    notice.textContent = "イベントを登録すると、ここに講義をまとめて表示します。";
     lectureList.append(notice);
     return;
   }
@@ -593,7 +595,7 @@ function renderLectures() {
     if (courseLectures.length === 0) {
       const notice = document.createElement("div");
       notice.className = "notice";
-      notice.textContent = "この講習会にはまだ講義が登録されていません。";
+      notice.textContent = "このイベントにはまだ講義が登録されていません。";
       group.append(notice);
     } else {
       for (const lecture of courseLectures) {
@@ -651,7 +653,7 @@ async function loadData() {
     throw new Error("管理トークンが違うか、管理画面URLが違います。");
   }
   if (!coursesResponse.ok) {
-    throw new Error("登録済み講習会を読み込めませんでした。");
+    throw new Error("登録済みイベントを読み込めませんでした。");
   }
   if (!lecturesResponse.ok) {
     throw new Error("登録済み講義を読み込めませんでした。");
@@ -718,7 +720,7 @@ courseForm.addEventListener("submit", async (event) => {
       lectureForm.elements.year.value = selectedCourseYear(result.course.id);
       suggestNextLectureNo();
     }
-    await refreshAfterSave(courseMessage, isEditing ? "講習会を更新しました。" : "講習会を作成しました。");
+    await refreshAfterSave(courseMessage, isEditing ? "イベントを更新しました。" : "イベントを作成しました。");
   } catch (error) {
     if (version !== adminAccessVersion) return;
     setMessage(courseMessage, error.message, "error");
@@ -816,6 +818,50 @@ materialForm.addEventListener("submit", async (event) => {
 });
 
 courseResetButton.addEventListener("click", resetCourseForm);
+courseDeleteButton.addEventListener("click", async () => {
+  if (operationInProgress) return;
+  const id = courseForm.elements.id.value;
+  const title = courseForm.elements.title.value || "このイベント";
+  if (!id || !confirm(`イベントとその講義・資料を削除します。\n対象: ${title}\n元に戻せません。`)) return;
+  if (!beginOperation()) return;
+  const version = adminAccessVersion;
+  const affectedLectures = lectures.filter((lecture) => lecture.courseId === id);
+  const remainingCourses = courses.filter((course) => course.id !== id);
+  const remainingLectures = lectures.filter((lecture) => lecture.courseId !== id);
+  const remainingSupplements = supplementalMaterials;
+  const affectedLectureIds = new Set(affectedLectures.map((lecture) => lecture.id));
+  const affectedMaterialIds = new Set(affectedLectures.flatMap((lecture) => (lecture.materials || []).map((material) => material.id)));
+  const resetLecture = courseSelect.value === id || affectedLectureIds.has(lectureForm.elements.id.value);
+  const resetMaterial = (targetTypeSelect.value === "lecture" && materialCourseSelect.value === id) ||
+    affectedLectureIds.has(lectureSelect.value) || affectedMaterialIds.has(materialForm.elements.id.value);
+  setMessage(courseMessage, "削除しています...");
+
+  try {
+    const result = await sendJson("/api/courses", "DELETE", { id });
+    if (version !== adminAccessVersion) return;
+    courses = Array.isArray(result.courses) ? result.courses : remainingCourses;
+    lectures = Array.isArray(result.lectures) ? result.lectures : remainingLectures;
+    supplementalMaterials = Array.isArray(result.supplementalMaterials) ? result.supplementalMaterials : remainingSupplements;
+    resetCourseForm();
+    if (resetLecture) {
+      courseSelect.value = "";
+      resetLectureForm();
+    }
+    if (resetMaterial) resetMaterialForm();
+    render();
+    const message = [
+      "イベントを削除しました。",
+      result.fileCleanupPending ? "一部のファイルの削除は保留中です。" : "",
+      result.refreshRequired ? "一覧を更新するにはページを再読み込みしてください。" : "",
+    ].join("");
+    setMessage(courseMessage, message, "success");
+  } catch (error) {
+    if (version !== adminAccessVersion) return;
+    setMessage(courseMessage, error.message, "error");
+  } finally {
+    finishOperation(version);
+  }
+});
 lectureResetButton.addEventListener("click", resetLectureForm);
 materialResetButton.addEventListener("click", resetMaterialForm);
 materialDeleteButton.addEventListener("click", async () => {
