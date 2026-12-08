@@ -1,8 +1,10 @@
-import { formatLectureTitle } from "../assets/public-ui.js?v=20261023-home-v1";
+import { formatLectureTitle } from "../assets/public-ui.js?v=20261208-admin-v2";
 
 const REGISTER_PATH = "register-6f2a9c";
 const SUPPLEMENT_LECTURE_ID = "supplement-materials";
+const SUPPLEMENT_VIEW = "supplement";
 
+const adminAuthSection = document.querySelector("#admin-auth-section");
 const adminAuthForm = document.querySelector("#admin-auth-form");
 const adminAuthMessage = document.querySelector("#admin-auth-message");
 const adminLogoutButton = document.querySelector("#admin-logout-button");
@@ -24,7 +26,8 @@ const courseList = document.querySelector("#registered-courses");
 const lectureList = document.querySelector("#registered-lectures");
 const supplementList = document.querySelector("#registered-supplements");
 const courseCount = document.querySelector("#course-count");
-const lectureCount = document.querySelector("#lecture-count");
+const lectureCount = document.createElement("span");
+lectureCount.className = "pill";
 const supplementCount = document.querySelector("#supplement-count");
 const sourceTypeSelect = materialForm.elements.sourceType;
 const materialFileField = document.querySelector("#material-file-field");
@@ -42,10 +45,19 @@ const courseDeleteButton = document.querySelector("#course-delete-button");
 const lectureResetButton = document.querySelector("#lecture-reset-button");
 const materialResetButton = document.querySelector("#material-reset-button");
 const materialDeleteButton = document.querySelector("#material-delete-button");
+const lectureDeleteButton = document.querySelector("#lecture-delete-button");
+const courseDialog = document.querySelector("#course-dialog");
+const lectureDialog = document.querySelector("#lecture-dialog");
+const materialDialog = document.querySelector("#material-dialog");
+const adminStatus = document.querySelector("#admin-status");
+const selectedCourseView = document.querySelector("#selected-course");
+const newCourseButton = document.querySelector("#new-course-button");
+const supplementNavButton = document.querySelector("#supplement-nav-button");
 
 let courses = [];
 let lectures = [];
 let supplementalMaterials = [];
+let selectedView = "";
 let adminToken = "";
 let adminAccessVersion = 0;
 let operationInProgress = false;
@@ -98,7 +110,12 @@ function setMessage(element, text, tone = "normal") {
   element.dataset.tone = tone;
 }
 
+function announce(text, tone = "normal") {
+  setMessage(adminStatus, text, tone);
+}
+
 function setAdminUnlocked(isUnlocked) {
+  adminAuthSection.hidden = isUnlocked;
   adminPanel.hidden = !isUnlocked;
   registeredPanel.hidden = !isUnlocked;
   adminLogoutButton.hidden = !isUnlocked;
@@ -150,8 +167,23 @@ function suggestNextLectureNo() {
   lectureForm.elements.lectureNo.value = String(Math.max(0, ...lectureNumbers) + 1);
 }
 
-function scrollToForm(form) {
-  form.scrollIntoView({ behavior: "smooth", block: "start" });
+function openDialog(dialog) {
+  if (typeof dialog.showModal === "function" && !dialog.open) dialog.showModal();
+}
+
+function closeDialog(dialog) {
+  if (typeof dialog.close === "function" && dialog.open) dialog.close();
+}
+
+function selectView(view) {
+  selectedView = view;
+  renderCourses();
+  renderSelectedView();
+}
+
+function resolveSelectedView() {
+  if (selectedView === SUPPLEMENT_VIEW || courses.some((course) => course.id === selectedView)) return;
+  selectedView = courses[0]?.id || SUPPLEMENT_VIEW;
 }
 
 function renderCourseOptions() {
@@ -204,7 +236,6 @@ function updateCourseFormMode() {
   const isEditing = Boolean(courseForm.elements.id.value);
   courseFormTitle.textContent = isEditing ? "イベント編集" : "イベント登録";
   courseSubmitButton.textContent = isEditing ? "イベントを更新" : "イベントを作成";
-  courseResetButton.hidden = !isEditing;
   courseDeleteButton.hidden = !isEditing;
 }
 
@@ -212,14 +243,13 @@ function updateLectureFormMode() {
   const isEditing = Boolean(lectureForm.elements.id.value);
   lectureFormTitle.textContent = isEditing ? "講義編集" : "講義登録";
   lectureSubmitButton.textContent = isEditing ? "講義を更新" : "講義を作成";
-  lectureResetButton.hidden = !isEditing;
+  lectureDeleteButton.hidden = !isEditing;
 }
 
 function updateMaterialFormMode() {
   const isEditing = Boolean(materialForm.elements.id.value);
   materialFormTitle.textContent = isEditing ? "資料編集" : "資料登録";
   materialSubmitButton.textContent = isEditing ? "資料を更新" : "資料を登録";
-  materialResetButton.hidden = !isEditing;
   materialDeleteButton.hidden = !isEditing;
   sourceTypeSelect.disabled = isEditing;
   updateMaterialInputMode();
@@ -264,9 +294,9 @@ function editCourse(course) {
   courseForm.elements.lectureNumberFormat.value = course.lectureNumberFormat ?? "";
   courseForm.elements.title.value = course.title || "";
   courseForm.elements.description.value = course.description || "";
-  setMessage(courseMessage, "編集中です。");
+  setMessage(courseMessage, "");
   updateCourseFormMode();
-  scrollToForm(courseForm);
+  openDialog(courseDialog);
 }
 
 function editLecture(lecture) {
@@ -277,9 +307,9 @@ function editLecture(lecture) {
   lectureForm.elements.lectureNo.value = lecture.lectureNo || "";
   lectureForm.elements.title.value = lecture.title || "";
   lectureForm.elements.note.value = lecture.note || "";
-  setMessage(lectureMessage, "編集中です。");
+  setMessage(lectureMessage, "");
   updateLectureFormMode();
-  scrollToForm(lectureForm);
+  openDialog(lectureDialog);
 }
 
 function editMaterial(material, targetType) {
@@ -294,10 +324,10 @@ function editMaterial(material, targetType) {
   materialForm.elements.visibility.value = material.visibility || "unlisted";
   materialUrlInput.value = material.externalUrl || "";
   materialForm.elements.note.value = material.note || "";
-  setMessage(materialMessage, "編集中です。");
+  setMessage(materialMessage, "");
   updateTargetTypeMode();
   updateMaterialFormMode();
-  scrollToForm(materialForm);
+  openDialog(materialDialog);
 }
 
 function createEditButton(label, onClick) {
@@ -424,6 +454,29 @@ function createMaterialList(materialItems, targetType = "lecture") {
   return materials;
 }
 
+function openNewLecture(courseId) {
+  courseSelect.value = courseId;
+  resetLectureForm();
+  openDialog(lectureDialog);
+}
+
+function openNewMaterial({ targetType = "lecture", courseId = "", lectureId = "" } = {}) {
+  resetMaterialForm();
+  targetTypeSelect.value = targetType;
+  materialCourseSelect.value = targetType === "lecture" ? courseId : "";
+  renderLectureOptions();
+  lectureSelect.value = lectureId;
+  updateTargetTypeMode();
+  openDialog(materialDialog);
+}
+
+function createPill(text) {
+  const pill = document.createElement("span");
+  pill.className = "pill";
+  pill.textContent = text;
+  return pill;
+}
+
 function createLectureCard(lecture) {
   const section = document.createElement("section");
   section.className = "lecture-card";
@@ -432,41 +485,21 @@ function createLectureCard(lecture) {
   header.className = "lecture-card-header";
 
   const title = document.createElement("h3");
-  title.textContent = formatLectureLabel(lecture);
+  title.textContent = formatMaterialLectureOption(lecture);
   header.append(title);
 
   const actions = document.createElement("div");
   actions.className = "resource-actions";
-  if (lecture.lectureDate) {
-    const date = document.createElement("span");
-    date.className = "pill";
-    date.textContent = lecture.lectureDate;
-    actions.append(date);
-  }
-  if (isArchiveLecture(lecture)) {
-    actions.append(createEditButton("資料を追加", () => {
-      resetMaterialForm();
-      targetTypeSelect.value = "lecture";
-      materialCourseSelect.value = lecture.courseId;
-      renderLectureOptions();
-      lectureSelect.value = lecture.id;
-      updateTargetTypeMode();
-      scrollToForm(materialForm);
-    }));
-  } else {
+  if (lecture.lectureDate) actions.append(createPill(lecture.lectureDate));
+  actions.append(createEditButton("資料を追加", () => openNewMaterial({
+    courseId: lecture.courseId,
+    lectureId: lecture.id,
+  })));
+  if (!isArchiveLecture(lecture)) {
     actions.append(createEditButton("編集", () => editLecture(lecture)));
   }
   header.append(actions);
-
   section.append(header);
-
-  const course = courses.find((item) => item.id === lecture.courseId);
-  if (course) {
-    const courseMeta = document.createElement("p");
-    courseMeta.className = "resource-meta";
-    courseMeta.textContent = formatCourseLabel(course);
-    section.append(courseMeta);
-  }
 
   if (lecture.note) {
     const note = document.createElement("p");
@@ -477,6 +510,40 @@ function createLectureCard(lecture) {
 
   section.append(createMaterialList(lecture.materials, "lecture"));
   return section;
+}
+
+function createDetailHeader(titleText, metaText, actions, pills = []) {
+  const header = document.createElement("div");
+  header.className = "admin-detail-header";
+
+  const body = document.createElement("div");
+  const title = document.createElement("h2");
+  title.textContent = titleText;
+  body.append(title);
+  if (metaText) {
+    const meta = document.createElement("p");
+    meta.className = "resource-meta";
+    meta.textContent = metaText;
+    body.append(meta);
+  }
+  if (pills.length) {
+    const pillRow = document.createElement("div");
+    pillRow.className = "admin-pill-row";
+    pillRow.append(...pills);
+    body.append(pillRow);
+  }
+
+  const actionRow = document.createElement("div");
+  actionRow.className = "form-actions";
+  actionRow.append(...actions);
+  header.append(body, actionRow);
+  return header;
+}
+
+function createActionButton(label, className, onClick) {
+  const button = createEditButton(label, onClick);
+  button.className = className;
+  return button;
 }
 
 function renderSupplements() {
@@ -492,132 +559,86 @@ function renderSupplements() {
 function renderCourses() {
   courseList.replaceChildren();
   courseCount.textContent = `${courses.length}件`;
-
-  if (courses.length === 0) {
-    const notice = document.createElement("div");
-    notice.className = "notice";
-    notice.textContent = "まだイベントが登録されていません。";
-    courseList.append(notice);
-    return;
-  }
+  supplementNavButton.className = selectedView === SUPPLEMENT_VIEW ? "admin-event-link is-active" : "admin-event-link";
 
   for (const course of courses) {
-    const section = document.createElement("section");
-    section.className = "lecture-card";
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = course.id === selectedView ? "admin-event-link is-active" : "admin-event-link";
+    button.addEventListener("click", () => selectView(course.id));
 
-    const header = document.createElement("div");
-    header.className = "lecture-card-header";
-
-    const title = document.createElement("h3");
+    const title = document.createElement("span");
+    title.className = "admin-event-title";
     title.textContent = formatCourseLabel(course);
-    header.append(title);
 
-    const actions = document.createElement("div");
-    actions.className = "resource-actions";
-    const visibility = document.createElement("span");
-    visibility.className = "pill";
-    visibility.textContent = course.visibility;
-    actions.append(visibility);
-    const homeSection = document.createElement("span");
-    homeSection.className = "pill";
-    homeSection.textContent = course.homeSection === "event" ? "Event" : "Archive";
-    actions.append(homeSection);
-    actions.append(createEditButton("編集", () => editCourse(course)));
-    header.append(actions);
-    section.append(header);
-
-    if (course.description) {
-      const description = document.createElement("p");
-      description.className = "resource-note";
-      description.textContent = course.description;
-      section.append(description);
-    }
-
-    const meta = document.createElement("p");
-    meta.className = "resource-meta";
+    const meta = document.createElement("span");
+    meta.className = "admin-event-meta";
     const registeredLectureCount = lectures.filter((lecture) => lecture.courseId === course.id && lecture.lectureNo > 0).length;
-    meta.textContent = [
-      formatCoursePeriod(course),
-      `講義 ${registeredLectureCount}件`,
-      `${course.materialCount} materials`,
-    ]
-      .filter(Boolean)
-      .join(" / ");
-    section.append(meta);
+    meta.textContent = `講義 ${registeredLectureCount}件 / 資料 ${course.materialCount || 0}件`;
 
-    courseList.append(section);
+    const pills = document.createElement("span");
+    pills.className = "admin-pill-row";
+    pills.append(createPill(course.homeSection === "event" ? "Event" : "Archive"), createPill(course.visibility));
+
+    button.append(title, meta, pills);
+    courseList.append(button);
   }
 }
 
-function renderLectures() {
+function renderLectures(course) {
   lectureList.replaceChildren();
-  lectureCount.textContent = `${lectures.length}件`;
+  const courseLectures = lectures.filter((lecture) => lecture.courseId === course.id);
+  const regularLectureCount = courseLectures.filter((lecture) => !isArchiveLecture(lecture)).length;
+  lectureCount.textContent = `${regularLectureCount}講義${courseLectures.some(isArchiveLecture) ? " / アーカイブ資料" : ""}`;
 
-  if (courses.length === 0) {
+  if (courseLectures.length === 0) {
     const notice = document.createElement("div");
     notice.className = "notice";
-    notice.textContent = "イベントを登録すると、ここに講義をまとめて表示します。";
+    notice.textContent = "講義はまだ登録されていません。";
     lectureList.append(notice);
     return;
   }
-
-  const lecturesByCourse = new Map();
-  for (const lecture of lectures) {
-    const list = lecturesByCourse.get(lecture.courseId) || [];
-    list.push(lecture);
-    lecturesByCourse.set(lecture.courseId, list);
-  }
-
-  for (const course of courses) {
-    const group = document.createElement("section");
-    group.className = "course-lecture-group";
-
-    const header = document.createElement("div");
-    header.className = "course-lecture-group-header";
-
-    const title = document.createElement("h3");
-    title.textContent = formatCourseLabel(course);
-    header.append(title);
-
-    const meta = document.createElement("span");
-    meta.className = "pill";
-    const courseLectures = lecturesByCourse.get(course.id) || [];
-    const regularLectureCount = courseLectures.filter((lecture) => !isArchiveLecture(lecture)).length;
-    meta.textContent = `${regularLectureCount}講義${courseLectures.some(isArchiveLecture) ? " / アーカイブ資料" : ""}`;
-    header.append(meta);
-    group.append(header);
-
-    const courseMeta = document.createElement("p");
-    courseMeta.className = "resource-meta";
-    courseMeta.textContent = [
-      formatCoursePeriod(course),
-      `${course.materialCount}資料`,
-    ]
-      .filter(Boolean)
-      .join(" / ");
-    group.append(courseMeta);
-
-    if (courseLectures.length === 0) {
-      const notice = document.createElement("div");
-      notice.className = "notice";
-      notice.textContent = "このイベントにはまだ講義が登録されていません。";
-      group.append(notice);
-    } else {
-      for (const lecture of courseLectures) {
-        group.append(createLectureCard(lecture));
-      }
-    }
-
-    lectureList.append(group);
+  for (const lecture of courseLectures) {
+    lectureList.append(createLectureCard(lecture));
   }
 }
 
+function renderSelectedView() {
+  resolveSelectedView();
+  selectedCourseView.replaceChildren();
+  const isSupplement = selectedView === SUPPLEMENT_VIEW;
+  lectureList.hidden = isSupplement;
+  supplementList.hidden = !isSupplement;
+
+  if (isSupplement) {
+    lectureList.replaceChildren();
+    selectedCourseView.append(createDetailHeader("事前準備・補足資料", `${supplementalMaterials.length}件`, [
+      createActionButton("資料を追加", "primary-button", () => openNewMaterial({ targetType: "supplement" })),
+    ]));
+    return;
+  }
+
+  const course = courses.find((item) => item.id === selectedView);
+  selectedCourseView.append(createDetailHeader(
+    formatCourseLabel(course),
+    [formatCoursePeriod(course), course.description].filter(Boolean).join(" / "),
+    [
+      createActionButton("講義を追加", "primary-button", () => openNewLecture(course.id)),
+      createActionButton("資料を追加", "secondary-button", () => openNewMaterial({ courseId: course.id })),
+      createActionButton("イベントを編集", "secondary-button", () => editCourse(course)),
+    ],
+    [createPill(course.homeSection === "event" ? "Event" : "Archive"), createPill(course.visibility), lectureCount],
+  ));
+  renderLectures(course);
+}
+
 function render() {
+  resolveSelectedView();
   renderCourseOptions();
   renderLectureOptions();
   renderCourses();
   renderSupplements();
-  renderLectures();
+  renderSelectedView();
 }
 
 function updateTargetTypeMode() {
@@ -700,9 +721,12 @@ async function refreshAfterSave(element, message) {
   try {
     await loadData();
     setMessage(element, message, "success");
+    announce(message, "success");
   } catch {
     if (version !== adminAccessVersion) return;
-    setMessage(element, `${message} 一覧の再取得に失敗しました。再送信せず、ページを再読み込みしてください。`, "error");
+    const failure = `${message} 一覧の再取得に失敗しました。再送信せず、ページを再読み込みしてください。`;
+    setMessage(element, failure, "error");
+    announce(failure, "error");
   }
 }
 
@@ -718,7 +742,9 @@ courseForm.addEventListener("submit", async (event) => {
   try {
     const result = await sendJson("/api/courses", isEditing ? "PUT" : "POST", payload);
     courses = [...courses.filter((course) => course.id !== result.course.id), result.course];
+    closeDialog(courseDialog);
     resetCourseForm();
+    selectedView = result.course.id;
     render();
     if (!courseSelect.value && !lectureForm.elements.id.value) {
       courseSelect.value = result.course.id;
@@ -750,7 +776,9 @@ lectureForm.addEventListener("submit", async (event) => {
     lectures = [...lectures.filter((lecture) => lecture.id !== result.lecture.id), {
       ...result.lecture, materials: previous?.materials || result.lecture.materials || [],
     }];
+    closeDialog(lectureDialog);
     resetLectureForm();
+    selectedView = result.lecture.courseId;
     render();
     if (!lectureSelect.value && !materialForm.elements.id.value &&
         (!materialCourseSelect.value || materialCourseSelect.value === result.lecture.courseId)) {
@@ -786,6 +814,7 @@ materialForm.addEventListener("submit", async (event) => {
       const payload = Object.fromEntries(new FormData(materialForm).entries());
       payload.sourceType = sourceTypeSelect.value;
       const result = await sendJson("/api/materials", "PUT", payload);
+      closeDialog(materialDialog);
       resetMaterialForm();
       lectures = result.lectures || [];
       supplementalMaterials = result.supplementalMaterials || [];
@@ -804,6 +833,7 @@ materialForm.addEventListener("submit", async (event) => {
     const selectedCourseId = materialCourseSelect.value;
     const selectedLectureId = materialForm.elements.lectureId.value;
     const selectedTargetType = materialForm.elements.targetType.value;
+    closeDialog(materialDialog);
     resetMaterialForm();
     targetTypeSelect.value = selectedTargetType;
     materialCourseSelect.value = selectedCourseId;
@@ -822,7 +852,10 @@ materialForm.addEventListener("submit", async (event) => {
   }
 });
 
-courseResetButton.addEventListener("click", resetCourseForm);
+courseResetButton.addEventListener("click", () => {
+  closeDialog(courseDialog);
+  resetCourseForm();
+});
 courseDeleteButton.addEventListener("click", async () => {
   if (operationInProgress) return;
   const id = courseForm.elements.id.value;
@@ -847,6 +880,7 @@ courseDeleteButton.addEventListener("click", async () => {
     courses = Array.isArray(result.courses) ? result.courses : remainingCourses;
     lectures = Array.isArray(result.lectures) ? result.lectures : remainingLectures;
     supplementalMaterials = Array.isArray(result.supplementalMaterials) ? result.supplementalMaterials : remainingSupplements;
+    closeDialog(courseDialog);
     resetCourseForm();
     if (resetLecture) {
       courseSelect.value = "";
@@ -860,6 +894,7 @@ courseDeleteButton.addEventListener("click", async () => {
       result.refreshRequired ? "一覧を更新するにはページを再読み込みしてください。" : "",
     ].join("");
     setMessage(courseMessage, message, "success");
+    announce(message, "success");
   } catch (error) {
     if (version !== adminAccessVersion) return;
     setMessage(courseMessage, error.message, "error");
@@ -867,8 +902,52 @@ courseDeleteButton.addEventListener("click", async () => {
     finishOperation(version);
   }
 });
-lectureResetButton.addEventListener("click", resetLectureForm);
-materialResetButton.addEventListener("click", resetMaterialForm);
+lectureResetButton.addEventListener("click", () => {
+  closeDialog(lectureDialog);
+  resetLectureForm();
+});
+lectureDeleteButton.addEventListener("click", async () => {
+  if (operationInProgress) return;
+  const id = lectureForm.elements.id.value;
+  if (!id) return;
+  const lecture = lectures.find((item) => item.id === id);
+  const label = lecture ? formatMaterialLectureOption(lecture) : "この講義";
+  const materialCount = lecture?.materials?.length || 0;
+  if (!confirm(`${label} を削除します。${materialCount ? `\n紐づく資料 ${materialCount}件も削除されます。` : ""}\n元に戻せません。`)) return;
+  if (!beginOperation()) return;
+  const version = adminAccessVersion;
+  const affectedMaterialIds = new Set((lecture?.materials || []).map((material) => material.id));
+  const resetMaterial = lectureSelect.value === id || affectedMaterialIds.has(materialForm.elements.id.value);
+  setMessage(lectureMessage, "削除しています...");
+
+  try {
+    const result = await sendJson("/api/lectures", "DELETE", { id });
+    if (version !== adminAccessVersion) return;
+    if (Array.isArray(result.courses)) courses = result.courses;
+    lectures = Array.isArray(result.lectures) ? result.lectures : lectures.filter((item) => item.id !== id);
+    if (Array.isArray(result.supplementalMaterials)) supplementalMaterials = result.supplementalMaterials;
+    closeDialog(lectureDialog);
+    resetLectureForm();
+    if (resetMaterial) resetMaterialForm();
+    render();
+    const message = [
+      "講義を削除しました。",
+      result.fileCleanupPending ? "一部のファイルの削除は保留中です。" : "",
+      result.refreshRequired ? "一覧を更新するにはページを再読み込みしてください。" : "",
+    ].join("");
+    setMessage(lectureMessage, message, "success");
+    announce(message, "success");
+  } catch (error) {
+    if (version !== adminAccessVersion) return;
+    setMessage(lectureMessage, error.message, "error");
+  } finally {
+    finishOperation(version);
+  }
+});
+materialResetButton.addEventListener("click", () => {
+  closeDialog(materialDialog);
+  resetMaterialForm();
+});
 materialDeleteButton.addEventListener("click", async () => {
   if (operationInProgress) return;
   const id = materialForm.elements.id.value;
@@ -886,6 +965,7 @@ materialDeleteButton.addEventListener("click", async () => {
 
   try {
     const result = await sendJson("/api/materials", "DELETE", { id });
+    closeDialog(materialDialog);
     resetMaterialForm();
     lectures = result.lectures || [];
     supplementalMaterials = result.supplementalMaterials || [];
@@ -898,6 +978,11 @@ materialDeleteButton.addEventListener("click", async () => {
     finishOperation(version);
   }
 });
+newCourseButton.addEventListener("click", () => {
+  resetCourseForm();
+  openDialog(courseDialog);
+});
+supplementNavButton.addEventListener("click", () => selectView(SUPPLEMENT_VIEW));
 sourceTypeSelect.addEventListener("change", updateMaterialInputMode);
 targetTypeSelect.addEventListener("change", updateTargetTypeMode);
 materialCourseSelect.addEventListener("change", renderLectureOptions);
@@ -944,10 +1029,13 @@ function closeAdminAccess() {
   courses = [];
   lectures = [];
   supplementalMaterials = [];
+  selectedView = "";
+  for (const dialog of [courseDialog, lectureDialog, materialDialog]) closeDialog(dialog);
   resetCourseForm();
   resetLectureForm();
   resetMaterialForm();
   render();
+  announce("");
   setAdminUnlocked(false);
   finishOperation();
   setMessage(adminAuthMessage, "管理画面を閉じました。");

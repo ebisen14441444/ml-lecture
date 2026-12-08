@@ -507,11 +507,14 @@ test("course numbering consistently overrides legacy individual labels in cards 
     ? { courses: [customCourse, legacyCourse] }
     : { lectures: lectureRows, supplementalMaterials: [] }));
   await vm.runInContext("loadData()", ui.context);
-  const titles = descendants(ui.get("registered-lectures")).filter((node) => node.tagName === "h3").map((node) => node.textContent);
-  assert.ok(titles.includes("2026年度 epoch1 Basics"));
-  assert.ok(titles.includes("2026年度 epoch2 Notes"));
+  const lectureTitles = () => descendants(ui.get("registered-lectures")).filter((node) => node.tagName === "h3").map((node) => node.textContent);
+  const titles = lectureTitles();
+  assert.ok(titles.includes("epoch1 Basics"));
+  assert.ok(titles.includes("epoch2 Notes"));
   assert.ok(titles.every((title) => !title.includes("特別講義")));
-  assert.ok(titles.includes("2026年度 第3回 Intro"));
+  assert.ok(!titles.includes("第3回 Intro"));
+  vm.runInContext('selectView("legacy")', ui.context);
+  assert.deepEqual(lectureTitles(), ["第3回 Intro"]);
   ui.get("material-course-select").value = course.id;
   ui.get("material-course-select").listeners.change();
   const choices = ui.get("lecture-select").options.map((node) => node.textContent);
@@ -646,12 +649,12 @@ test("archive cards offer material registration without editing a lecture number
     : { lectures: [archive, normal], supplementalMaterials: [] }));
   await vm.runInContext("loadData()", ui.context);
   const nodes = descendants(ui.get("registered-lectures"));
-  assert.ok(nodes.some((node) => node.textContent === "2026年度 アーカイブ資料"));
-  assert.ok(nodes.some((node) => node.textContent === "1講義 / アーカイブ資料"));
+  assert.ok(nodes.some((node) => node.textContent === "アーカイブ資料"));
+  assert.ok(descendants(ui.get("selected-course")).some((node) => node.textContent === "1講義 / アーカイブ資料"));
   assert.ok(nodes.every((node) => !/第0回/.test(node.textContent || "")));
   const cards = nodes.filter((node) => node.className === "lecture-card");
   assert.deepEqual(descendants(cards[0]).filter((node) => node.tagName === "button").map((node) => node.textContent), ["資料を追加"]);
-  assert.deepEqual(descendants(cards[1]).filter((node) => node.tagName === "button").map((node) => node.textContent), ["編集"]);
+  assert.deepEqual(descendants(cards[1]).filter((node) => node.tagName === "button").map((node) => node.textContent), ["資料を追加", "編集"]);
   vm.runInContext('editMaterial({ id: "old-file", materialType: "pdf" }, "supplement")', ui.context);
   nodes.find((node) => node.textContent === "資料を追加").listeners.click();
   assert.equal(ui.materialForm.elements.id.value, "");
@@ -939,4 +942,29 @@ test("private HTML downloads request canonical Pages URLs while preserving origi
       assert.deepEqual(ui.navigations, []);
     });
   }
+});
+
+test("lecture deletion is offered while editing, confirms material loss and refreshes the event view", async () => {
+  const material = { id: "m1", lectureId: "wrong", title: "Slides", materialType: "pdf", visibility: "public", fileName: "a.pdf", fileSize: 1 };
+  const wrong = { id: "wrong", courseId: course.id, year: "2026", lectureNo: 1, title: "Mistake", materials: [material] };
+  const writes = [];
+  const ui = setup(async (url, options = {}) => {
+    if (options.method) {
+      writes.push({ url, method: options.method, payload: JSON.parse(options.body) });
+      return json({ deletedId: "wrong", courses: [course], lectures: [], supplementalMaterials: [] });
+    }
+    return json(url === "/api/courses" ? { courses: [course] } : { lectures: [wrong], supplementalMaterials: [] });
+  });
+  await vm.runInContext("loadData()", ui.context);
+  assert.equal(ui.get("lecture-delete-button").hidden, true);
+  descendants(ui.get("registered-lectures")).find((node) => node.tagName === "button" && node.textContent === "編集").listeners.click();
+  assert.equal(ui.lectureForm.elements.id.value, "wrong");
+  assert.equal(ui.get("lecture-delete-button").hidden, false);
+  await ui.get("lecture-delete-button").listeners.click();
+  assert.match(ui.confirmations[0], /資料 1件/);
+  assert.deepEqual(writes, [{ url: "/api/lectures", method: "DELETE", payload: { id: "wrong" } }]);
+  assert.equal(ui.lectureForm.elements.id.value, "");
+  assert.equal(ui.get("lecture-delete-button").hidden, true);
+  assert.equal(ui.get("admin-status").textContent, "講義を削除しました。");
+  assert.ok(descendants(ui.get("registered-lectures")).some((node) => node.textContent === "講義はまだ登録されていません。"));
 });

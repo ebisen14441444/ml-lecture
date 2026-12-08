@@ -8,6 +8,7 @@ import {
   onRequestPut as updateCourse,
 } from "../functions/api/courses/index.js";
 import {
+  onRequestDelete as deleteLecture,
   onRequestPost as createLecture,
   onRequestPut as updateLecture,
 } from "../functions/api/lectures/index.js";
@@ -54,10 +55,27 @@ function fixture(t, beforeNumberingMigration = () => {}, { applyEndDateMigration
         async first() { return statement.get(...values) || null; },
         async all() { return { results: statement.all(...values) }; },
         async run() { return statement.run(...values); },
+        executeBatch() {
+          if (/^\s*SELECT/.test(sql)) return { results: statement.all(...values) };
+          return { results: [], meta: statement.run(...values) };
+        },
       };
     },
+    async batch(statements) {
+      sqlite.exec("BEGIN");
+      try {
+        const results = statements.map((statement) => statement.executeBatch());
+        sqlite.exec("COMMIT");
+        return results;
+      } catch (error) {
+        sqlite.exec("ROLLBACK");
+        throw error;
+      }
+    },
   };
-  const env = { DB, TRAQ_CLIENT_ID: "test-client", ADMIN_TOKEN: "test-admin-token" };
+  const deletedFiles = [];
+  const MATERIALS_BUCKET = { async delete(key) { deletedFiles.push(key); } };
+  const env = { DB, MATERIALS_BUCKET, TRAQ_CLIENT_ID: "test-client", ADMIN_TOKEN: "test-admin-token" };
   const invoke = (handler, method, payload) => handler({
     env,
     data: { authSession: { userId: "test-user" } },
@@ -71,7 +89,7 @@ function fixture(t, beforeNumberingMigration = () => {}, { applyEndDateMigration
       body: JSON.stringify(payload),
     }),
   });
-  return { sqlite, DB, invoke };
+  return { sqlite, DB, invoke, deletedFiles };
 }
 
 async function addCourse(f, payload = {}) {
@@ -416,4 +434,45 @@ test("automatic numbering does not save an unsafe integer when the event order i
   assert.equal(response.status, 400);
   assert.match((await response.json()).error, /自動.*番号を指定/);
   assert.equal((await getCourse(f.DB, course.id)).lectureCount, 1);
+});
+
+test("choosing an order already used in the same event swaps the two lectures", async (t) => {
+  const f = fixture(t);
+  const course = await addCourse(f);
+  const first = await addLecture(f, course.id, { lectureNo: 1, title: "A" });
+  const second = await addLecture(f, course.id, { lectureNo: 2, title: "B" });
+  const response = await f.invoke(updateLecture, "PUT", {
+    ...lectureInput, id: second.id, courseId: course.id, lectureNo: 1, title: "B",
+  });
+  assert.equal(response.status, 200, await response.clone().text());
+  assert.equal((await response.json()).lecture.lectureNo, 1);
+  const order = f.sqlite.prepare("SELECT id, lecture_no FROM lectures WHERE course_id = ? ORDER BY lecture_no").all(course.id);
+  assert.deepEqual(order.map((row) => [row.id, row.lecture_no]), [[second.id, 1], [first.id, 2]]);
+});
+
+test("deleting a lecture removes only its materials and unreferenced files", async (t) => {
+  const f = fixture(t);
+  const course = await addCourse(f);
+  const target = await addLecture(f, course.id, { lectureNo: 1 });
+  const other = await addLecture(f, course.id, { lectureNo: 2 });
+  const insert = f.sqlite.prepare(`INSERT INTO materials
+    (id, lecture_id, title, material_type, visibility, file_key, file_name,
+     file_size, content_type, created_at, updated_at)
+    VALUES (?, ?, '資料', 'pdf', 'public', ?, 'a.pdf', 1, 'application/pdf', 'before', 'before')`);
+  insert.run("target-only", target.id, "only.pdf");
+  insert.run("target-shared", target.id, "shared.pdf");
+  insert.run("other-shared", other.id, "shared.pdf");
+
+  const response = await f.invoke(deleteLecture, "DELETE", { id: target.id });
+  assert.equal(response.status, 200, await response.clone().text());
+  const result = await response.json();
+  assert.equal(result.deletedId, target.id);
+  assert.equal(result.fileCleanupPending, false);
+  assert.deepEqual(result.lectures.map((lecture) => lecture.id), [other.id]);
+  assert.equal(result.courses[0].lectureCount, 1);
+  assert.deepEqual(f.deletedFiles, ["only.pdf"]);
+  assert.deepEqual(f.sqlite.prepare("SELECT id FROM materials ORDER BY id").all().map((row) => row.id), ["other-shared"]);
+
+  assert.equal((await f.invoke(deleteLecture, "DELETE", { id: target.id })).status, 404);
+  assert.equal((await f.invoke(deleteLecture, "DELETE", { id: "supplement-materials" })).status, 400);
 });

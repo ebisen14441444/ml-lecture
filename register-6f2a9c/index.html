@@ -7,7 +7,7 @@
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <title>資料登録 | ML Archive in traP</title>
   <link rel="icon" type="image/png" sizes="128x128" href="/assets/trap-kaggle.png?v=20261023-favicon-v1">
-  <link rel="stylesheet" href="../assets/site.css?v=20261023-home-v1">
+  <link rel="stylesheet" href="../assets/site.css?v=20261208-admin-v2">
 </head>
 <body>
   <header class="site-header">
@@ -23,14 +23,7 @@
   </header>
 
   <main>
-    <section class="site-shell hero">
-      <div>
-        <h1>資料登録</h1>
-        <p class="lead">イベントを作成し、その中の講義や補足資料に PDF / PPT / Notebook / URL を紐づけます。</p>
-      </div>
-    </section>
-
-    <section class="site-shell section">
+    <section class="site-shell section" id="admin-auth-section">
       <form class="register-form admin-auth-form" id="admin-auth-form">
         <div class="form-title-row">
           <h2>管理画面ログイン</h2>
@@ -41,200 +34,198 @@
         </label>
         <div class="form-actions">
           <button class="primary-button" type="submit">管理画面を開く</button>
-          <button class="secondary-button" type="button" id="admin-logout-button" hidden>管理画面を閉じる</button>
         </div>
         <p class="form-message" id="admin-auth-message" role="status"></p>
         <p class="section-note">管理画面からページを移動すると、管理トークンの再入力が必要です。</p>
       </form>
     </section>
 
-    <section class="site-shell section" id="admin-panel" hidden>
-      <div class="form-stack">
-        <form class="register-form" id="course-form">
-          <input type="hidden" name="id">
-          <div class="form-title-row">
-            <h2 id="course-form-title">イベント登録</h2>
-          </div>
-          <div class="form-grid">
-            <label>
-              <span>年度</span>
-              <input name="year" inputmode="numeric" maxlength="12" placeholder="2026" required>
-            </label>
-            <label>
-              <span>公開範囲</span>
-              <select name="visibility">
-                <option value="public">Public</option>
-                <option value="unlisted">Unlisted</option>
-                <option value="private">Private</option>
-              </select>
-            </label>
-          </div>
-          <label>
-            <span>表示先</span>
-            <select name="homeSection">
-              <option value="event">Event</option>
-              <option value="archive" selected>Archive</option>
-            </select>
-          </label>
-          <label>
-            <span>実施開始日</span>
-            <input name="startDate" type="date" required>
-          </label>
-          <label>
-            <span>イベント名</span>
-            <input name="title" autocomplete="off" maxlength="120" placeholder="2026機械学習イベント" required>
-          </label>
-          <label>
-            <span>概要</span>
-            <textarea name="description" rows="3" maxlength="400"></textarea>
-          </label>
-          <label>
-            <span>講義番号の表示形式</span>
-            <input name="lectureNumberFormat" autocomplete="off" maxlength="80" value="" placeholder="例: 第{n}回、epoch{n}" pattern=".*\{n\}.*" title="{n} を含む表示形式を入力してください。">
-          </label>
-          <div class="form-actions">
-            <button class="primary-button" type="submit" id="course-submit-button">イベントを作成</button>
-            <button class="danger-button" type="button" id="course-delete-button" hidden>イベントを削除</button>
-            <button class="secondary-button" type="button" id="course-reset-button" hidden>新規に戻す</button>
-          </div>
-          <p class="form-message" id="course-message" role="status"></p>
-        </form>
+    <section class="site-shell admin-workspace" id="admin-panel" hidden>
+      <aside class="admin-sidebar" aria-label="イベント一覧">
+        <div class="admin-list-heading">
+          <h2>イベント</h2>
+          <span id="course-count">0件</span>
+        </div>
+        <button class="primary-button admin-add-button" type="button" id="new-course-button">イベントを追加</button>
+        <nav class="admin-event-nav" id="registered-courses"></nav>
+        <div class="admin-list-heading">
+          <h2>共通</h2>
+        </div>
+        <nav class="admin-event-nav">
+          <button class="admin-event-link" type="button" id="supplement-nav-button">
+            <span class="admin-event-title">事前準備・補足資料</span>
+            <span class="admin-event-meta" id="supplement-count">0件</span>
+          </button>
+        </nav>
+        <button class="secondary-button" type="button" id="admin-logout-button" hidden>管理画面を閉じる</button>
+      </aside>
 
-        <form class="register-form" id="lecture-form">
-          <input type="hidden" name="id">
-          <input type="hidden" name="year">
-          <div class="form-title-row">
-            <h2 id="lecture-form-title">講義登録</h2>
-          </div>
-          <label>
-            <span>紐づけるイベント</span>
-            <select name="courseId" id="course-select" required>
-              <option value="">イベントを選択</option>
-            </select>
-          </label>
-          <div class="form-grid">
-            <label>
-              <span>実施日</span>
-              <input name="lectureDate" type="date" required>
-            </label>
-            <label>
-              <span>並び順</span>
-              <input name="lectureNo" type="number" min="1" step="1" placeholder="自動">
-            </label>
-          </div>
-          <label>
-            <span>講義タイトル</span>
-            <input name="title" autocomplete="off" maxlength="120" placeholder="空でもOK">
-          </label>
-          <label>
-            <span>概要</span>
-            <textarea name="note" rows="3" maxlength="600"></textarea>
-          </label>
-          <div class="form-actions">
-            <button class="primary-button" type="submit" id="lecture-submit-button">講義を作成</button>
-            <button class="secondary-button" type="button" id="lecture-reset-button" hidden>新規に戻す</button>
-          </div>
-          <p class="form-message" id="lecture-message" role="status"></p>
-        </form>
-
-        <form class="register-form" id="material-form">
-          <input type="hidden" name="id">
-          <div class="form-title-row">
-            <h2 id="material-form-title">資料登録</h2>
-          </div>
-          <label>
-            <span>登録先</span>
-            <select name="targetType" id="target-type-select">
-              <option value="lecture">講義・アーカイブに紐づける</option>
-              <option value="supplement">事前準備・補足資料</option>
-            </select>
-          </label>
-          <label id="material-course-field">
-            <span>紐づけるイベント</span>
-            <select name="courseId" id="material-course-select" required>
-              <option value="">イベントを選択</option>
-            </select>
-          </label>
-          <label id="material-lecture-field">
-            <span>紐づける講義・アーカイブ</span>
-            <select name="lectureId" id="lecture-select" required>
-              <option value="">講義・アーカイブを選択</option>
-            </select>
-          </label>
-          <label>
-            <span>資料タイトル</span>
-            <input name="title" autocomplete="off" maxlength="120" placeholder="第1回スライド" required>
-          </label>
-          <div class="form-grid">
-            <label>
-              <span>登録方法</span>
-              <select name="sourceType">
-                <option value="file">ファイル</option>
-                <option value="url">URL</option>
-              </select>
-            </label>
-            <label>
-              <span>公開範囲</span>
-              <select name="visibility">
-                <option value="unlisted">Unlisted</option>
-                <option value="public">Public</option>
-                <option value="private">Private</option>
-              </select>
-            </label>
-          </div>
-          <label id="material-file-field">
-            <span>ファイル</span>
-            <input name="file" type="file" accept=".pdf,.ppt,.pptx,.ipynb,.json,.html,.htm" required>
-          </label>
-          <label id="material-url-field" hidden>
-            <span>URL</span>
-            <input name="url" type="url" inputmode="url" placeholder="https://example.com/material" disabled>
-          </label>
-          <label>
-            <span>メモ</span>
-            <textarea name="note" rows="4" maxlength="600"></textarea>
-          </label>
-          <div class="form-actions">
-            <button class="primary-button" type="submit" id="material-submit-button">資料を登録</button>
-            <button class="danger-button" type="button" id="material-delete-button" hidden>資料を削除</button>
-            <button class="secondary-button" type="button" id="material-reset-button" hidden>新規に戻す</button>
-          </div>
-          <p class="form-message" id="material-message" role="status"></p>
-        </form>
+      <div class="admin-detail" id="registered-panel" hidden>
+        <p class="admin-status" id="admin-status" role="status"></p>
+        <div id="selected-course"></div>
+        <div class="lecture-list" id="registered-lectures"></div>
+        <div class="lecture-list" id="registered-supplements" hidden></div>
       </div>
     </section>
 
-    <section class="site-shell section" id="registered-panel" hidden>
-      <div class="section-head">
-        <h2>登録済み</h2>
-        <p class="section-note">イベントごとに講義と資料を確認できます。</p>
-      </div>
-      <div class="admin-registered-grid">
-        <section class="admin-list-section">
-          <div class="admin-list-heading">
-            <h3>イベント</h3>
-            <span id="course-count">0件</span>
-          </div>
-          <div class="lecture-list" id="registered-courses"></div>
-        </section>
+    <dialog class="admin-dialog" id="course-dialog">
+      <form class="register-form" id="course-form">
+        <input type="hidden" name="id">
+        <div class="form-title-row">
+          <h2 id="course-form-title">イベント登録</h2>
+        </div>
+        <div class="form-grid">
+          <label>
+            <span>年度</span>
+            <input name="year" inputmode="numeric" maxlength="12" placeholder="2026" required>
+          </label>
+          <label>
+            <span>公開範囲</span>
+            <select name="visibility">
+              <option value="public">Public</option>
+              <option value="unlisted">Unlisted</option>
+              <option value="private">Private</option>
+            </select>
+          </label>
+        </div>
+        <label>
+          <span>表示先</span>
+          <select name="homeSection">
+            <option value="event">Event</option>
+            <option value="archive" selected>Archive</option>
+          </select>
+        </label>
+        <label>
+          <span>実施開始日</span>
+          <input name="startDate" type="date" required>
+        </label>
+        <label>
+          <span>イベント名</span>
+          <input name="title" autocomplete="off" maxlength="120" placeholder="2026機械学習イベント" required>
+        </label>
+        <label>
+          <span>概要</span>
+          <textarea name="description" rows="3" maxlength="400"></textarea>
+        </label>
+        <label>
+          <span>講義番号の表示形式</span>
+          <input name="lectureNumberFormat" autocomplete="off" maxlength="80" value="" placeholder="例: 第{n}回、epoch{n}" pattern=".*\{n\}.*" title="{n} を含む表示形式を入力してください。">
+        </label>
+        <div class="form-actions">
+          <button class="primary-button" type="submit" id="course-submit-button">イベントを作成</button>
+          <button class="danger-button" type="button" id="course-delete-button" hidden>イベントを削除</button>
+          <button class="secondary-button" type="button" id="course-reset-button">キャンセル</button>
+        </div>
+        <p class="form-message" id="course-message" role="status"></p>
+      </form>
+    </dialog>
 
-        <section class="admin-list-section">
-          <div class="admin-list-heading">
-            <h3>事前準備・補足資料</h3>
-            <span id="supplement-count">0件</span>
-          </div>
-          <div class="lecture-list" id="registered-supplements"></div>
-        </section>
+    <dialog class="admin-dialog" id="lecture-dialog">
+      <form class="register-form" id="lecture-form">
+        <input type="hidden" name="id">
+        <input type="hidden" name="year">
+        <div class="form-title-row">
+          <h2 id="lecture-form-title">講義登録</h2>
+        </div>
+        <label>
+          <span>紐づけるイベント</span>
+          <select name="courseId" id="course-select" required>
+            <option value="">イベントを選択</option>
+          </select>
+        </label>
+        <div class="form-grid">
+          <label>
+            <span>実施日</span>
+            <input name="lectureDate" type="date" required>
+          </label>
+          <label>
+            <span>並び順</span>
+            <input name="lectureNo" type="number" min="1" step="1" placeholder="自動">
+          </label>
+        </div>
+        <label>
+          <span>講義タイトル</span>
+          <input name="title" autocomplete="off" maxlength="120" placeholder="空でもOK">
+        </label>
+        <label>
+          <span>概要</span>
+          <textarea name="note" rows="3" maxlength="600"></textarea>
+        </label>
+        <div class="form-actions">
+          <button class="primary-button" type="submit" id="lecture-submit-button">講義を作成</button>
+          <button class="danger-button" type="button" id="lecture-delete-button" hidden>講義を削除</button>
+          <button class="secondary-button" type="button" id="lecture-reset-button">キャンセル</button>
+        </div>
+        <p class="form-message" id="lecture-message" role="status"></p>
+      </form>
+    </dialog>
 
-        <section class="admin-list-section admin-list-section-wide">
-          <div class="admin-list-heading">
-            <h3>イベント別の講義・資料</h3>
-            <span id="lecture-count">0件</span>
-          </div>
-          <div class="lecture-list" id="registered-lectures"></div>
-        </section>
-      </div>
-    </section>
+    <dialog class="admin-dialog" id="material-dialog">
+      <form class="register-form" id="material-form">
+        <input type="hidden" name="id">
+        <div class="form-title-row">
+          <h2 id="material-form-title">資料登録</h2>
+        </div>
+        <label>
+          <span>登録先</span>
+          <select name="targetType" id="target-type-select">
+            <option value="lecture">講義・アーカイブに紐づける</option>
+            <option value="supplement">事前準備・補足資料</option>
+          </select>
+        </label>
+        <label id="material-course-field">
+          <span>紐づけるイベント</span>
+          <select name="courseId" id="material-course-select" required>
+            <option value="">イベントを選択</option>
+          </select>
+        </label>
+        <label id="material-lecture-field">
+          <span>紐づける講義・アーカイブ</span>
+          <select name="lectureId" id="lecture-select" required>
+            <option value="">講義・アーカイブを選択</option>
+          </select>
+        </label>
+        <label>
+          <span>資料タイトル</span>
+          <input name="title" autocomplete="off" maxlength="120" placeholder="第1回スライド" required>
+        </label>
+        <div class="form-grid">
+          <label>
+            <span>登録方法</span>
+            <select name="sourceType">
+              <option value="file">ファイル</option>
+              <option value="url">URL</option>
+            </select>
+          </label>
+          <label>
+            <span>公開範囲</span>
+            <select name="visibility">
+              <option value="unlisted">Unlisted</option>
+              <option value="public">Public</option>
+              <option value="private">Private</option>
+            </select>
+          </label>
+        </div>
+        <label id="material-file-field">
+          <span>ファイル</span>
+          <input name="file" type="file" accept=".pdf,.ppt,.pptx,.ipynb,.json,.html,.htm" required>
+        </label>
+        <label id="material-url-field" hidden>
+          <span>URL</span>
+          <input name="url" type="url" inputmode="url" placeholder="https://example.com/material" disabled>
+        </label>
+        <label>
+          <span>メモ</span>
+          <textarea name="note" rows="4" maxlength="600"></textarea>
+        </label>
+        <div class="form-actions">
+          <button class="primary-button" type="submit" id="material-submit-button">資料を登録</button>
+          <button class="danger-button" type="button" id="material-delete-button" hidden>資料を削除</button>
+          <button class="secondary-button" type="button" id="material-reset-button">キャンセル</button>
+        </div>
+        <p class="form-message" id="material-message" role="status"></p>
+      </form>
+    </dialog>
   </main>
 
   <footer class="site-footer">
@@ -243,6 +234,6 @@
     </div>
   </footer>
 
-  <script type="module" src="./register.js?v=20261023-home-v1"></script>
+  <script type="module" src="./register.js?v=20261208-admin-v2"></script>
 </body>
 </html>

@@ -1,9 +1,11 @@
 import {
   cleanText,
   json,
+  listCourses,
   listLecturesWithMaterials,
   notFound,
   requireRegisterPath,
+  SUPPLEMENT_LECTURE_ID,
   toLecture,
 } from "../shared.js";
 
@@ -122,7 +124,7 @@ export async function onRequestPut({ env, request, data }) {
       throw new Error("講義を選択してください。");
     }
 
-    const existing = await env.DB.prepare("SELECT id, lecture_no FROM lectures WHERE id = ?")
+    const existing = await env.DB.prepare("SELECT id, course_id, lecture_no FROM lectures WHERE id = ?")
       .bind(id)
       .first();
     if (!existing) {
@@ -138,7 +140,7 @@ export async function onRequestPut({ env, request, data }) {
     }
 
     const now = new Date().toISOString();
-    await env.DB.prepare(
+    const update = env.DB.prepare(
       `UPDATE lectures
        SET course_id = ?, year = ?, lecture_no = COALESCE(?, lecture_no), title = ?, lecture_date = ?,
            note = ?, updated_at = ?
@@ -153,8 +155,27 @@ export async function onRequestPut({ env, request, data }) {
         lecture.note,
         now,
         id
-      )
-      .run();
+      );
+
+    // Within the same event, choosing an order that another lecture already
+    // uses swaps the two orders so a mistaken number can be fixed in one edit.
+    const swapTarget = lecture.lectureNo !== null && existing.lecture_no > 0 &&
+      existing.course_id === lecture.courseId && existing.lecture_no !== lecture.lectureNo
+      ? await env.DB.prepare("SELECT id FROM lectures WHERE course_id = ? AND lecture_no = ? AND id != ?")
+        .bind(lecture.courseId, lecture.lectureNo, id)
+        .first()
+      : null;
+
+    if (swapTarget) {
+      await env.DB.batch([
+        env.DB.prepare("UPDATE lectures SET lecture_no = -lecture_no WHERE id = ?").bind(swapTarget.id),
+        update,
+        env.DB.prepare("UPDATE lectures SET lecture_no = ?, updated_at = ? WHERE id = ?")
+          .bind(existing.lecture_no, now, swapTarget.id),
+      ]);
+    } else {
+      await update.run();
+    }
 
     const row = await env.DB.prepare("SELECT * FROM lectures WHERE id = ?")
       .bind(id)
@@ -167,5 +188,61 @@ export async function onRequestPut({ env, request, data }) {
       return json({ error: "同じイベントの同じ並び順はすでに登録されています。" }, 409);
     }
     return json({ error: message || "講義を更新できませんでした。" }, 400);
+  }
+}
+
+export async function onRequestDelete({ env, request, data }) {
+  if (!requireRegisterPath(request, env, data?.authSession)) {
+    return notFound();
+  }
+
+  let payload;
+  try {
+    payload = await request.json();
+  } catch {
+    return json({ error: "JSON を読み込めませんでした。" }, 400);
+  }
+  const id = cleanText(payload?.id, 80);
+  if (!id || id === SUPPLEMENT_LECTURE_ID) {
+    return json({ error: "削除する講義を選択してください。" }, 400);
+  }
+
+  let fileKeys;
+  try {
+    const existing = await env.DB.prepare("SELECT id FROM lectures WHERE id = ?")
+      .bind(id)
+      .first();
+    if (!existing) return json({ error: "講義が見つかりません。" }, 404);
+
+    const [files] = await env.DB.batch([
+      env.DB.prepare(
+        "SELECT DISTINCT file_key FROM materials WHERE lecture_id = ? AND file_key != ''"
+      ).bind(id),
+      env.DB.prepare("DELETE FROM materials WHERE lecture_id = ?").bind(id),
+      env.DB.prepare("DELETE FROM lectures WHERE id = ?").bind(id),
+    ]);
+    fileKeys = files.results.map((row) => row.file_key);
+  } catch {
+    return json({ error: "講義を削除できませんでした。再度お試しください。" }, 500);
+  }
+
+  const cleanup = await Promise.allSettled(fileKeys.map(async (fileKey) => {
+    const referenced = await env.DB.prepare("SELECT id FROM materials WHERE file_key = ? LIMIT 1")
+      .bind(fileKey)
+      .first();
+    if (!referenced) await env.MATERIALS_BUCKET.delete(fileKey);
+  }));
+  const deleted = {
+    deletedId: id,
+    fileCleanupPending: cleanup.some((result) => result.status === "rejected"),
+  };
+  try {
+    return json({
+      ...deleted,
+      courses: await listCourses(env.DB, { includePrivate: true }),
+      ...(await listLecturesWithMaterials(env.DB)),
+    });
+  } catch {
+    return json({ ...deleted, refreshRequired: true });
   }
 }

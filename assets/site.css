@@ -736,6 +736,149 @@ h2 {
   font-weight: 400;
 }
 
+.admin-workspace {
+  display: grid;
+  grid-template-columns: 280px minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+  padding-top: 28px;
+  padding-bottom: 48px;
+}
+
+.admin-sidebar {
+  position: sticky;
+  top: 16px;
+  display: grid;
+  gap: 12px;
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  box-shadow: 0 10px 28px rgba(14, 116, 144, 0.08);
+}
+
+.admin-sidebar .admin-list-heading h2 {
+  margin: 0;
+  color: var(--brand-dark);
+  font-size: 1rem;
+  font-weight: 400;
+}
+
+.admin-add-button {
+  justify-self: stretch;
+}
+
+.admin-event-nav {
+  display: grid;
+  gap: 6px;
+}
+
+.admin-event-link {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.admin-event-link:hover {
+  border-color: var(--line);
+  background: var(--surface-blue);
+}
+
+.admin-event-link.is-active {
+  border-color: var(--line-strong);
+  background: var(--bg-soft);
+}
+
+.admin-event-title {
+  color: var(--brand-dark);
+  overflow-wrap: anywhere;
+}
+
+.admin-event-meta {
+  color: var(--muted);
+  font-size: 0.86rem;
+}
+
+.admin-pill-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.admin-detail {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
+.admin-detail-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--line);
+}
+
+.admin-detail-header > div:first-child {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.admin-detail-header h2 {
+  margin: 0;
+  color: var(--brand-dark);
+  font-size: 1.4rem;
+  font-weight: 400;
+}
+
+.admin-detail-header .form-actions {
+  flex-shrink: 0;
+  justify-content: flex-end;
+}
+
+.admin-status {
+  min-height: 0;
+  margin: 0;
+  color: var(--ok);
+}
+
+.admin-status:empty {
+  display: none;
+}
+
+.admin-status[data-tone="error"] {
+  color: #b91c1c;
+}
+
+.admin-dialog {
+  width: min(640px, calc(100vw - 32px));
+  max-height: calc(100vh - 32px);
+  padding: 0;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+}
+
+.admin-dialog::backdrop {
+  background: rgba(16, 40, 56, 0.4);
+}
+
+.admin-dialog .register-form {
+  box-shadow: var(--shadow);
+}
+
 @media (max-width: 760px) {
   .top-nav,
   .section-head {
@@ -782,8 +925,22 @@ h2 {
     grid-template-columns: 1fr;
   }
 
-  .admin-registered-grid {
+  .admin-registered-grid,
+  .admin-workspace {
     grid-template-columns: 1fr;
+  }
+
+  .admin-sidebar {
+    position: static;
+    max-height: none;
+  }
+
+  .admin-detail-header {
+    flex-direction: column;
+  }
+
+  .admin-detail-header .form-actions {
+    justify-content: flex-start;
   }
 
   .lecture-card-header {
